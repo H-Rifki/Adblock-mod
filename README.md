@@ -21,11 +21,17 @@ DNS filtering for OpenWrt with an Ads toggle, service categories, and custom dom
 
 ## Install over SSH
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. On the router, run `command -v opkg` or `command -v apk` to check the package manager. Install **one** matching package. OpenWrt 24.10 uses `opkg` and OpenWrt 25.12 uses `apk`. For custom firmware, use the package manager and feeds supplied with that build.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this command into the router’s SSH session.
+
+```sh
+( installer=$(mktemp /tmp/Adblock-mod-install.XXXXXX) && trap 'rm -f "$installer"' EXIT && wget -O "$installer" https://raw.githubusercontent.com/Zairifki/Adblock-mod/main/install.sh && sh "$installer" )
+```
+
+The [installer](install.sh) detects the package manager supplied by your firmware, uses **IPK with `opkg`** or **APK with `apk`**, verifies the release SHA-256 checksum, refreshes the configured package feeds, and installs the package. If both managers are present, download `install.sh` and run it with the firmware’s native manager as the argument, for example `sh install.sh opkg`.
 
 **Requirements** LuCI, RPCD, and package feeds that provide dependencies including `jshn`, `jsonfilter`, `coreutils-sort` and `gawk`. This package declares conflicts with `adblock` and `luci-app-adblock`. If either is installed, review your configuration and resolve the conflict before switching packages. Compatibility depends on the firmware, LuCI version, and available dependencies. Installation on a router has yet to be tested.
 
-### IPK
+### Manual installation with opkg
 
 ```sh
 cd /tmp &&
@@ -35,7 +41,7 @@ opkg update &&
 opkg install "./Adblock-mod_4.4.2-r5-all.ipk"
 ```
 
-### APK
+### Manual installation with apk
 
 ```sh
 cd /tmp &&
