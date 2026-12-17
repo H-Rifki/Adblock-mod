@@ -45,17 +45,41 @@ case "$manager" in
         ;;
 esac
 
-for command in "$manager" wget sha256sum mktemp; do
+for command in "$manager" sha256sum mktemp; do
     command -v "$command" >/dev/null 2>&1 || fail "Required command unavailable: $command."
 done
 
+if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    fail 'Neither CURL nor WGET is available.'
+fi
+
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
+            return 0
+        fi
+        echo 'CURL failed; trying WGET.' >&2
+    fi
+    if command -v wget >/dev/null 2>&1; then
+        for attempt in 1 2 3; do
+            rm -f "$1"
+            if wget -T 30 -O "$1" "$2"; then return 0; fi
+            sleep 2
+        done
+    fi
+    rm -f "$1"
+    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
+    return 1
+}
+
+umask 077
 work_dir=$(mktemp -d "/tmp/$project.XXXXXX") || fail 'Could not create a temporary directory.'
 trap 'rm -rf "$work_dir"' EXIT
 trap 'exit 1' HUP INT TERM
 cd "$work_dir"
 
 printf '%s: using %s to install %s.\n' "$project" "$manager" "$package"
-wget -O "$package" "$release_base/$tag/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
+download "$package" "$release_base/$tag/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
 printf '%s  %s\n' "$digest" "$package" | sha256sum -c - || fail 'Checksum verification failed.'
 
 case "$manager" in
