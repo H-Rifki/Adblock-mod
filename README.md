@@ -21,11 +21,38 @@ DNS filtering for OpenWrt with an Ads toggle, service categories, and custom dom
 
 ## Install over SSH
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this command into the router’s SSH session.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/Zairifki/Adblock-mod/blob/eff15ce09dd08bbb3321f0614338dd4744c7b3d2/install.sh) before running it as root.
 
 ```sh
-( installer=$(mktemp /tmp/Adblock-mod-install.XXXXXX) && trap 'rm -f "$installer"' EXIT && wget -O "$installer" https://raw.githubusercontent.com/Zairifki/Adblock-mod/main/install.sh && sh "$installer" )
+(
+    set -e
+    umask 077
+    d=$(mktemp -d /tmp/Adblock-mod-install.XXXXXX)
+    trap 'rm -rf "$d"' EXIT
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
+            return 0
+        fi
+        echo 'CURL failed; trying WGET.' >&2
+    fi
+    if command -v wget >/dev/null 2>&1; then
+        for attempt in 1 2 3; do
+            rm -f "$1"
+            if wget -T 30 -O "$1" "$2"; then return 0; fi
+            sleep 2
+        done
+    fi
+    rm -f "$1"
+    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
+    return 1
+}
+    download "$d/install.sh" 'https://raw.githubusercontent.com/Zairifki/Adblock-mod/eff15ce09dd08bbb3321f0614338dd4744c7b3d2/install.sh'
+    sh "$d/install.sh"
+)
 ```
+
+Downloads prefer CURL with HTTPS redirects, retry and timeout; WGET (including OpenWrt uclient-fetch) is the fallback. This works around the WGET timeout observed on an AW1000, not a system-wide OPKG or proxy fix.
 
 The [installer](install.sh) detects the package manager supplied by your firmware, uses **IPK with `opkg`** or **APK with `apk`**, verifies the release SHA-256 checksum, refreshes the configured package feeds, and installs the package. If both managers are present, download `install.sh` and run it with the firmware’s native manager as the argument, for example `sh install.sh opkg`.
 
@@ -34,24 +61,72 @@ The [installer](install.sh) detects the package manager supplied by your firmwar
 ### Manual installation with opkg
 
 ```sh
-cd /tmp &&
-wget -O 'Adblock-mod_4.4.2-r5-all.ipk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r5-hornet5/Adblock-mod_4.4.2-r5-all.ipk' &&
-printf '%s  %s\n' 'cdb9a8f1921b542f28845afc6f2178737ba3319db17abc596d867cdbe0cd6952' 'Adblock-mod_4.4.2-r5-all.ipk' | sha256sum -c - &&
-opkg update &&
-opkg install "./Adblock-mod_4.4.2-r5-all.ipk"
+(
+    set -e
+    umask 077
+    d=$(mktemp -d /tmp/Adblock-mod.XXXXXX)
+    trap 'rm -rf "$d"' EXIT
+    cd "$d"
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
+            return 0
+        fi
+        echo 'CURL failed; trying WGET.' >&2
+    fi
+    if command -v wget >/dev/null 2>&1; then
+        for attempt in 1 2 3; do
+            rm -f "$1"
+            if wget -T 30 -O "$1" "$2"; then return 0; fi
+            sleep 2
+        done
+    fi
+    rm -f "$1"
+    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
+    return 1
+}
+    download 'Adblock-mod_4.4.2-r5-all.ipk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r5-hornet5/Adblock-mod_4.4.2-r5-all.ipk'
+    printf '%s  %s\n' 'cdb9a8f1921b542f28845afc6f2178737ba3319db17abc596d867cdbe0cd6952' 'Adblock-mod_4.4.2-r5-all.ipk' | sha256sum -c -
+    opkg update
+    opkg install "./Adblock-mod_4.4.2-r5-all.ipk"
+)
 ```
 
 ### Manual installation with apk
 
 ```sh
-cd /tmp &&
-wget -O 'Adblock-mod-4.4.2-r7.apk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk' &&
-printf '%s  %s\n' '2fc7d0e81bd962953f56b166fb6545cce3837f84d007dc47502955e65c897652' 'Adblock-mod-4.4.2-r7.apk' | sha256sum -c - &&
-apk update &&
-apk add --allow-untrusted "./Adblock-mod-4.4.2-r7.apk"
+(
+    set -e
+    umask 077
+    d=$(mktemp -d /tmp/Adblock-mod.XXXXXX)
+    trap 'rm -rf "$d"' EXIT
+    cd "$d"
+download() {
+    if command -v curl >/dev/null 2>&1; then
+        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
+            return 0
+        fi
+        echo 'CURL failed; trying WGET.' >&2
+    fi
+    if command -v wget >/dev/null 2>&1; then
+        for attempt in 1 2 3; do
+            rm -f "$1"
+            if wget -T 30 -O "$1" "$2"; then return 0; fi
+            sleep 2
+        done
+    fi
+    rm -f "$1"
+    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
+    return 1
+}
+    download 'Adblock-mod-4.4.2-r7.apk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk'
+    printf '%s  %s\n' '2fc7d0e81bd962953f56b166fb6545cce3837f84d007dc47502955e65c897652' 'Adblock-mod-4.4.2-r7.apk' | sha256sum -c -
+    apk update
+    apk add --allow-untrusted "./Adblock-mod-4.4.2-r7.apk"
+)
 ```
 
-The APK command allows installation of the local package after checking its checksum. Use trusted packages only. If the router cannot download from GitHub, copy the package from your computer using `scp -O PACKAGE_FILE root@192.168.1.1:/tmp/`. Then run `cd /tmp`, skip the `wget` line, and run the same checksum and installation commands.
+The APK command allows installation of the local package after checking its checksum. Use trusted packages only. If the router cannot download from GitHub, copy the package from your computer using `scp -O PACKAGE_FILE root@192.168.1.1:/tmp/`. Then run `cd /tmp`, verify the copied package with the matching `printf ... | sha256sum -c -` command above, and run the corresponding package-manager update and local install commands only if verification succeeds. A feed refresh can still fail independently of the release download.
 
 Open **Tools → Adblock → Overview** in LuCI or check the service over SSH with `/etc/init.d/adblock status`.
 
