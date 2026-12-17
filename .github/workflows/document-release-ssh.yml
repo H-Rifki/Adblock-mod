@@ -1,0 +1,93 @@
+name: Add SSH installation instructions to existing releases
+on:
+  push:
+    branches: ['docs/ssh-release-guides']
+    paths: ['.github/workflows/document-release-ssh.yml']
+permissions:
+  contents: read
+jobs:
+  docs:
+    if: github.repository == 'Zairifki/Adblock-mod' && github.ref == 'refs/heads/docs/ssh-release-guides'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Zairifki/Adblock-mod
+    steps:
+      - name: Append release-specific SSH instructions without changing assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release view 'v4.4.2-r7' --json body --jq .body > current.md
+          if grep -Fq '<!-- hornet-ssh-guide-v1 -->' current.md; then
+            echo 'v4.4.2-r7: SSH guide already present'
+          else
+            cat >> current.md <<'HORNET_SSH_GUIDE'
+          
+          <!-- hornet-ssh-guide-v1 -->
+          
+          ## Pasang melalui SSH pada OpenWrt
+          
+          Log masuk sebagai `root` pada router. Pilih **satu sahaja** format yang sepadan dengan pengurus pakej firmware. Pastikan ruang storan, sambungan Internet, LuCI dan dependencies yang sesuai; buat sandaran konfigurasi. Jangan paksa pemasangan jika ada konflik.
+          
+          Adblock-mod konflik dengan `adblock` dan `luci-app-adblock`; semak dan selesaikan konflik secara manual sebelum memasang. Jangan buang pakej DNS secara paksa.
+          
+          ### APK (OpenWrt dengan apk)
+          
+          APK tempatan ini mungkin tidak ditandatangani. Arahan di bawah membenarkan **hanya fail tempatan yang telah disemak SHA-256** menggunakan `--allow-untrusted`; gunakan hanya jika anda mempercayai sumber dan menerima risiko. Tetapan kepercayaan sistem tidak diubah. Jika tidak, tunggu pakej bertandatangan.
+          
+          ```sh
+          (
+            set -e
+            command -v apk >/dev/null
+            d=$(mktemp -d /tmp/hornet.XXXXXX)
+            trap 'rm -rf "$d"' EXIT
+            cd "$d"
+            wget -O 'Adblock-mod-4.4.2-r7.apk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk'
+            echo '2fc7d0e81bd962953f56b166fb6545cce3837f84d007dc47502955e65c897652  Adblock-mod-4.4.2-r7.apk' | sha256sum -c -
+            apk update
+            apk add --allow-untrusted './Adblock-mod-4.4.2-r7.apk'
+          )
+          ```
+          
+          HORNET_SSH_GUIDE
+            gh release edit 'v4.4.2-r7' --notes-file current.md
+            gh release view 'v4.4.2-r7' --json body --jq .body | grep -F '<!-- hornet-ssh-guide-v1 -->'
+          fi
+          gh release view 'v4.4.2-r5-hornet5' --json body --jq .body > current.md
+          if grep -Fq '<!-- hornet-ssh-guide-v1 -->' current.md; then
+            echo 'v4.4.2-r5-hornet5: SSH guide already present'
+          else
+            cat >> current.md <<'HORNET_SSH_GUIDE'
+          
+          <!-- hornet-ssh-guide-v1 -->
+          
+          ## Pasang melalui SSH pada OpenWrt
+          
+          Log masuk sebagai `root` pada router. Pilih **satu sahaja** format yang sepadan dengan pengurus pakej firmware. Pastikan ruang storan, sambungan Internet, LuCI dan dependencies yang sesuai; buat sandaran konfigurasi. Jangan paksa pemasangan jika ada konflik.
+          
+          Adblock-mod konflik dengan `adblock` dan `luci-app-adblock`; semak dan selesaikan konflik secara manual sebelum memasang. Jangan buang pakej DNS secara paksa.
+          
+          ### IPK (OpenWrt dengan opkg)
+          
+          ```sh
+          (
+            set -e
+            command -v opkg >/dev/null
+            d=$(mktemp -d /tmp/hornet.XXXXXX)
+            trap 'rm -rf "$d"' EXIT
+            cd "$d"
+            wget -O 'Adblock-mod_4.4.2-r5-all.ipk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r5-hornet5/Adblock-mod_4.4.2-r5-all.ipk'
+            echo 'cdb9a8f1921b542f28845afc6f2178737ba3319db17abc596d867cdbe0cd6952  Adblock-mod_4.4.2-r5-all.ipk' | sha256sum -c -
+            opkg update
+            opkg install './Adblock-mod_4.4.2-r5-all.ipk'
+          )
+          ```
+          
+          HORNET_SSH_GUIDE
+            gh release edit 'v4.4.2-r5-hornet5' --notes-file current.md
+            gh release view 'v4.4.2-r5-hornet5' --json body --jq .body | grep -F '<!-- hornet-ssh-guide-v1 -->'
+          fi
