@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import sys
 import urllib.request
@@ -62,6 +63,27 @@ def api(repo, suffix, token, method="GET", payload=None):
     with urllib.request.urlopen(req, timeout=30) as res:
         return json.load(res)
 
+CHANGELOG_START = "<!-- adblock-changelog-start -->"
+CHANGELOG_END = "<!-- adblock-changelog-end -->"
+
+def changelog_note(tag, text):
+    """Extract the matching version only, never invent release changes."""
+    headings = list(re.finditer(r"^##[ \t]+([^\n]+)$", text, re.M))
+    for i, heading in enumerate(headings):
+        if re.match(re.escape(tag) + r"(?:$|[ \t])", heading.group(1).strip()):
+            end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
+            section = text[heading.end():end].strip()
+            if section:
+                return f"{CHANGELOG_START}\n## What's new in {tag}\n\n{section}\n\n{CHANGELOG_END}"
+    return None
+
+def upsert_section(body, note, start, end, prepend=False):
+    if start in body or end in body:
+        if body.count(start) != 1 or body.count(end) != 1 or body.index(start) > body.index(end):
+            raise ValueError("Invalid existing note markers")
+        return body[:body.index(start)] + note + body[body.index(end)+len(end):]
+    return note + "\n\n" + body if prepend else body.rstrip() + "\n\n" + note
+
 def update_note(repo, tag, token):
     match = re.fullmatch(r"v(\d+\.\d+\.\d+-r\d+)", tag)
     if not match:
@@ -93,12 +115,13 @@ def update_note(repo, tag, token):
             raise ValueError(f"Asset digest mismatch: {name}")
     note = build_note(repo, tag, hashes)
     body = release.get("body") or ""
-    if START in body or END in body:
-        if body.count(START) != 1 or body.count(END) != 1 or body.index(START) > body.index(END):
-            raise ValueError("Invalid existing note markers")
-        newbody = body[:body.index(START)] + note + body[body.index(END)+len(END):]
+    newbody = upsert_section(body, note, START, END, prepend=True)
+    changelog = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
+    changes = changelog_note(tag, changelog.read_text(encoding="utf-8"))
+    if changes:
+        newbody = upsert_section(newbody, changes, CHANGELOG_START, CHANGELOG_END)
     else:
-        newbody = note + "\n\n" + body
+        print("No matching changelog section; add it before publishing or rerun the workflow.")
     if newbody != body:
         api(repo, "releases/" + str(release["id"]), token, "PATCH", {"body": newbody})
         print("Updated automatic installation note")
