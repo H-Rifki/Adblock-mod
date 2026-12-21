@@ -14,14 +14,14 @@ DNS filtering for OpenWrt with an Ads toggle, service categories, and custom dom
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.4.2-r7` | [Adblock-mod-4.4.2-r7.apk](https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk) |
-| IPK | `4.4.2-r5-hornet5` | [Adblock-mod_4.4.2-r5-all.ipk](https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r5-hornet5/Adblock-mod_4.4.2-r5-all.ipk) |
+| APK | `4.4.2-r7` | [Adblock-mod-4.4.2-r7.apk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk) |
+| IPK | `4.4.2-r7` | [Adblock-mod-4.4.2-r7.ipk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.ipk) |
 
-[All releases](https://github.com/Zairifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
+[All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
 ## Install over SSH
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/Zairifki/Adblock-mod/blob/eff15ce09dd08bbb3321f0614338dd4744c7b3d2/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/H-Rifki/Adblock-mod/blob/bcd3b500be9d6eb79c7d003e9fb5a451603b45c8/install.sh) before running it as root.
 
 ```sh
 (
@@ -47,7 +47,7 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/Zairifki/Adblock-mod/eff15ce09dd08bbb3321f0614338dd4744c7b3d2/install.sh'
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/bcd3b500be9d6eb79c7d003e9fb5a451603b45c8/install.sh'
     sh "$d/install.sh"
 )
 ```
@@ -56,7 +56,7 @@ Downloads prefer CURL with HTTPS redirects, retry and timeout; WGET (including O
 
 The [installer](install.sh) detects the package manager supplied by your firmware, uses **IPK with `opkg`** or **APK with `apk`**, verifies the release SHA-256 checksum, refreshes the configured package feeds, and installs the package. If both managers are present, download `install.sh` and run it with the firmware’s native manager as the argument, for example `sh install.sh opkg`.
 
-**Requirements** LuCI, RPCD, and package feeds that provide dependencies including `jshn`, `jsonfilter`, `coreutils-sort` and `gawk`. This package declares conflicts with `adblock` and `luci-app-adblock`. If either is installed, review your configuration and resolve the conflict before switching packages. Compatibility depends on the firmware, LuCI version, and available dependencies. Installation on a router has yet to be tested.
+**Requirements** LuCI, RPCD, and package feeds that provide dependencies including `jshn`, `jsonfilter`, `coreutils-sort` and `gawk`. This package replaces files from `adblock` and `luci-app-adblock`; do not force installation over an existing package. If either is installed, review your configuration and resolve the conflict before switching packages. Compatibility depends on the firmware, LuCI version, and available dependencies. Installation on a router has yet to be tested.
 
 ### Manual installation with opkg
 
@@ -85,10 +85,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod_4.4.2-r5-all.ipk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r5-hornet5/Adblock-mod_4.4.2-r5-all.ipk'
-    printf '%s  %s\n' 'cdb9a8f1921b542f28845afc6f2178737ba3319db17abc596d867cdbe0cd6952' 'Adblock-mod_4.4.2-r5-all.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.4.2-r7.ipk' 'https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.ipk'
+    printf '%s  %s\n' '84b251269e2b3e3e2333b3e71ae2c665ef5e220352853b81ff21746524ffb803' 'Adblock-mod-4.4.2-r7.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod_4.4.2-r5-all.ipk"
+    opkg install "./Adblock-mod-4.4.2-r7.ipk"
 )
 ```
 
@@ -119,7 +119,7 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.2-r7.apk' 'https://github.com/Zairifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk'
+    download 'Adblock-mod-4.4.2-r7.apk' 'https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk'
     printf '%s  %s\n' '2fc7d0e81bd962953f56b166fb6545cce3837f84d007dc47502955e65c897652' 'Adblock-mod-4.4.2-r7.apk' | sha256sum -c -
     apk update
     apk add --allow-untrusted "./Adblock-mod-4.4.2-r7.apk"
