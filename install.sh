@@ -2,7 +2,7 @@
 set -eu
 
 project='Adblock-mod'
-release_base="https://github.com/Zairifki/$project/releases/download"
+release_base="https://github.com/H-Rifki/$project/releases/download"
 
 fail() {
     printf '%s: %s\n' "$project" "$1" >&2
@@ -31,9 +31,9 @@ fi
 
 case "$manager" in
     opkg)
-        tag='v4.4.2-r5-hornet5'
-        package='Adblock-mod_4.4.2-r5-all.ipk'
-        digest='cdb9a8f1921b542f28845afc6f2178737ba3319db17abc596d867cdbe0cd6952'
+        tag='v4.4.2-r7'
+        package='Adblock-mod-4.4.2-r7.ipk'
+        digest='84b251269e2b3e3e2333b3e71ae2c665ef5e220352853b81ff21746524ffb803'
         ;;
     apk)
         tag='v4.4.2-r7'
