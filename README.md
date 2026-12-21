@@ -21,6 +21,9 @@ DNS filtering for OpenWrt with an Ads toggle, service categories, and custom dom
 
 ## Install over SSH
 
+**One automatic SSH command:** open the [latest release](https://github.com/H-Rifki/Adblock-mod/releases/latest) and copy the code under **Automatic installation via SSH (APK / IPK)**. It chooses the matching package manager automatically.
+
+
 From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/H-Rifki/Adblock-mod/blob/bcd3b500be9d6eb79c7d003e9fb5a451603b45c8/install.sh) before running it as root.
 
 ```sh
@@ -131,3 +134,7 @@ The APK command allows installation of the local package after checking its chec
 Open **Tools → Adblock → Overview** in LuCI or check the service over SSH with `/etc/init.d/adblock status`.
 
 [OpenWrt package manager reference](https://openwrt.org/docs/guide-user/additional-software/opkg-to-apk-cheatsheet)
+
+## Publishing future releases
+
+Use a tag like `v4.4.2-r8` and attach `Adblock-mod-4.4.2-r8.apk`, `Adblock-mod-4.4.2-r8.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The pinned installer above is release-specific; for later versions use the matching release note.
