@@ -2,6 +2,30 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.4.2-r8 — Three default feed selections
+
+### Changed
+
+- Fresh installations now preselect three DNS blocklist feeds: `adguard_tracking`, `certpl` and `oisd_big`.
+- Adblock remains disabled by default (`adb_enabled=0`); users decide when to enable filtering.
+- Existing user configurations are preserved by the package managers' normal conffile handling. Users upgrading from r7 may need to select `oisd_big` manually.
+- Both APK and IPK package metadata updated to version `4.4.2-r8`; all 178 other application payload files are unchanged.
+
+### Feed updates
+
+| Feed ID | Purpose |
+| --- | --- |
+| `adguard_tracking` | Disguised tracking domains |
+| `certpl` | Phishing and malicious domains |
+| `oisd_big` | General advertising and tracking filtering |
+
+### Compatibility & verification
+
+- APK: OpenWrt with APK v3; IPK: OpenWrt with OPKG.
+- APK metadata identity, payload hashes and configuration-file checksum rebuilt and validated. IPK archive, payload hashes and installation scripts verified.
+- Both downloads have fresh SHA-256 checksums.
+- On-device installation of this build has not yet been tested. OISD Big is a large feed; memory usage and blocked domain counts vary by router and feed updates.
+
 ## v4.4.2-r7 — APK & IPK
 
 ### Downloads
