@@ -1,11 +1,55 @@
-# Changelog Adblock-mod
+# Changelog
 
-## v4.4.2-r7
+All notable release and packaging changes to **Adblock-mod** are documented here.
 
-- **APK** · `Adblock-mod-4.4.2-r7.apk`. APK v3 package (`noarch`) with Adblock menus and controls in LuCI.
+## v4.4.2-r7 — APK & IPK
 
-- **IPK** · `Adblock-mod-4.4.2-r7.ipk`. Converted from the r7 APK for OPKG (`all`); original application payload preserved and package metadata adapted for OPKG. Runtime installation is untested.\n\n## v4.4.2-r5-hornet5 (superseded)
+### Downloads
 
-- **IPK** · `Adblock-mod_4.4.2-r5-all.ipk`. IPK package (`all`) with DNS filtering, service categories, and an Ads toggle. The asset filename uses `r5`.
+| Package | Target package manager | Architecture |
+| --- | --- | --- |
+| [Adblock-mod-4.4.2-r7.apk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk) | APK | noarch |
+| [Adblock-mod-4.4.2-r7.ipk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.ipk) | OPKG | all |
 
-These notes describe the supplied packages. Code changes between builds and on-device compatibility are unverified.
+### Highlights
+
+- Unified r7 release with both APK and IPK packages.
+- IPK rebuilt from the r7 APK while retaining all 179 application payload files; package metadata and installation scripts adapted for OPKG.
+- One automatic SSH installation command in the [release notes](https://github.com/H-Rifki/Adblock-mod/releases/tag/v4.4.2-r7), selecting the detected package manager and matching download automatically.
+- SHA-256 verification before installation, with CURL download and WGET fallback.
+- Version-specific automatic installation notes for future releases via GitHub Actions.
+
+### Adblock and LuCI features
+
+- DNS-based ad and tracker filtering.
+- Ads toggle and categorized service blocking.
+- Allowlist, blocklist and custom feed editor.
+- Overview, DNS report and log view.
+- Theme-aware LuCI interface and Malay and Simplified Chinese translation files.
+
+### Recommended active feed profile
+
+The following three feeds were observed active on an Arcadyan AW1000 Ultra running OpenWrt 25.12.6 with Adblock 4.4.2-r7:
+
+| Feed ID | Source | Purpose |
+| --- | --- | --- |
+| `adguard_tracking` | [AdGuard CNAME Trackers](https://github.com/AdguardTeam/cname-trackers) | Detection of disguised tracking domains |
+| `certpl` | [CERT Polska](https://hole.cert.pl/) | Phishing and known malicious domains |
+| `oisd_big` | [OISD Big](https://oisd.nl/) | General domain filtering, including advertising and tracking |
+
+One observed runtime report showed **412,042 blocked domains** with these three feeds and the dnsmasq DNS backend. Counts vary with feed updates, deduplication and local settings.
+
+All three feeds are already available in the bundled feed catalogue. The supplied package configuration selects `adguard_tracking` and `certpl` initially; Adblock is initially disabled in that configuration. Select `oisd_big` and enable Adblock to reproduce the above profile. Existing user settings may differ. This changelog documents the tested profile; it does not change package defaults.
+
+### Verification and compatibility
+
+- Both release package SHA-256 hashes are listed in [SHA256SUMS](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/SHA256SUMS).
+- IPK archive structure, payload integrity and installation-script syntax verified; the published IPK was downloaded and its checksum matched the built file.
+- Automatic SSH package selection tested with simulated OPKG and APK commands; ambiguous package managers and invalid checksums stop installation.
+- Use only the package matching the firmware's native package manager. Resolve existing Adblock package conflicts before installing; do not force installation.
+- The IPK conversion has not yet been tested by installing it on a physical router. Automatic release-note generation for future releases has not yet been verified end to end.
+
+## v4.4.2-r5-hornet5 — Superseded
+
+- Previous IPK build with DNS filtering, service categories and an Ads toggle.
+- The old IPK download has been superseded by the r7 IPK. Use the [latest release](https://github.com/H-Rifki/Adblock-mod/releases/latest) for current downloads.
