@@ -137,4 +137,6 @@ Open **Tools → Adblock → Overview** in LuCI or check the service over SSH wi
 
 ## Publishing future releases
 
+Before publishing, add a new `## vX.Y.Z-rN` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
+
 Use a tag like `v4.4.2-r8` and attach `Adblock-mod-4.4.2-r8.apk`, `Adblock-mod-4.4.2-r8.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The pinned installer above is release-specific; for later versions use the matching release note.
