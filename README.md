@@ -12,10 +12,12 @@ DNS filtering for OpenWrt with an Ads toggle, service categories, and custom dom
 
 ## Downloads
 
+**Version r8:** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.4.2-r7` | [Adblock-mod-4.4.2-r7.apk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk) |
-| IPK | `4.4.2-r7` | [Adblock-mod-4.4.2-r7.ipk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.ipk) |
+| APK | `4.4.2-r8` | [Adblock-mod-4.4.2-r8.apk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r8/Adblock-mod-4.4.2-r8.apk) |
+| IPK | `4.4.2-r8` | [Adblock-mod-4.4.2-r8.ipk](https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r8/Adblock-mod-4.4.2-r8.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -24,7 +26,7 @@ DNS filtering for OpenWrt with an Ads toggle, service categories, and custom dom
 **One automatic SSH command:** open the [latest release](https://github.com/H-Rifki/Adblock-mod/releases/latest) and copy the code under **Automatic installation via SSH (APK / IPK)**. It chooses the matching package manager automatically.
 
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/H-Rifki/Adblock-mod/blob/bcd3b500be9d6eb79c7d003e9fb5a451603b45c8/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/H-Rifki/Adblock-mod/blob/deb45fd6f4b37db7d3d33c34859bec9163866173/install.sh) before running it as root.
 
 ```sh
 (
@@ -50,7 +52,7 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/bcd3b500be9d6eb79c7d003e9fb5a451603b45c8/install.sh'
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/deb45fd6f4b37db7d3d33c34859bec9163866173/install.sh'
     sh "$d/install.sh"
 )
 ```
@@ -88,10 +90,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.2-r7.ipk' 'https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.ipk'
-    printf '%s  %s\n' '84b251269e2b3e3e2333b3e71ae2c665ef5e220352853b81ff21746524ffb803' 'Adblock-mod-4.4.2-r7.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.4.2-r8.ipk' 'https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r8/Adblock-mod-4.4.2-r8.ipk'
+    printf '%s  %s\n' 'a0c8e4e127e646fb1e8c3ca5f6ffd0b98df9d3eb2898a05c375ab2688aea3d72' 'Adblock-mod-4.4.2-r8.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.4.2-r7.ipk"
+    opkg install "./Adblock-mod-4.4.2-r8.ipk"
 )
 ```
 
@@ -122,10 +124,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.2-r7.apk' 'https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r7/Adblock-mod-4.4.2-r7.apk'
-    printf '%s  %s\n' '2fc7d0e81bd962953f56b166fb6545cce3837f84d007dc47502955e65c897652' 'Adblock-mod-4.4.2-r7.apk' | sha256sum -c -
+    download 'Adblock-mod-4.4.2-r8.apk' 'https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r8/Adblock-mod-4.4.2-r8.apk'
+    printf '%s  %s\n' '907feb13338bd7dec4d8912c145c29e3d0306bccf5aa8620340f9a7dfd38fbf2' 'Adblock-mod-4.4.2-r8.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.4.2-r7.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.4.2-r8.apk"
 )
 ```
 
@@ -139,4 +141,4 @@ Open **Tools → Adblock → Overview** in LuCI or check the service over SSH wi
 
 Before publishing, add a new `## vX.Y.Z-rN` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.4.2-r8` and attach `Adblock-mod-4.4.2-r8.apk`, `Adblock-mod-4.4.2-r8.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The pinned installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.4.2-r9` and attach `Adblock-mod-4.4.2-r9.apk`, `Adblock-mod-4.4.2-r9.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The pinned installer above is release-specific; for later versions use the matching release note.
