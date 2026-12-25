@@ -22,14 +22,22 @@ Enable **Block ads**, choose a level and press **Save changes** to activate it. 
 
 Groups use name patterns, so a domain may serve several purposes. Counts exclude separate feeds, manual rules and allowlist effects. Existing enabled r8 Ads selections keep Strict coverage. Strict can interfere with apps and cannot guarantee removal of video ads served from content domains.
 
+## Overview → Active feeds
+
+Tap the middle tile to open or close quick feed controls. The number shows the active runtime count. Switches show the selection in the settings form. The three defaults stay visible alongside extra selected or active feeds. Use **Manage All Feeds** to open Feed Selection for other lists and categories.
+
+**Reset Default Feeds** asks before replacing the selection with AdGuard Tracking, CERT Polska and OISD Big. **Apply** saves pending Overview settings and requests a restart. Review other unsaved edits first. Feed selections apply across all three profiles.
+
+Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier version saved SmartDNS and your router uses dnsmasq, choose dnsmasq in Advanced DNS Settings and use Save & Restart.
+
 ## Downloads
 
-**Version 4.4.3** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.4.4** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.4.3` | [Adblock-mod-4.4.3.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/72646b83ffc0010a7d8567423589497d26d726b9/dist/Adblock-mod-4.4.3.apk) |
-| IPK | `4.4.3` | [Adblock-mod-4.4.3.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/72646b83ffc0010a7d8567423589497d26d726b9/dist/Adblock-mod-4.4.3.ipk) |
+| APK | `4.4.4` | [Adblock-mod-4.4.4.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/072faaa30505f9b77a85d5773ab43a94468c78ca/dist/Adblock-mod-4.4.4.apk) |
+| IPK | `4.4.4` | [Adblock-mod-4.4.4.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/072faaa30505f9b77a85d5773ab43a94468c78ca/dist/Adblock-mod-4.4.4.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -37,7 +45,7 @@ Groups use name patterns, so a domain may serve several purposes. Counts exclude
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/H-Rifki/Adblock-mod/blob/72646b83ffc0010a7d8567423589497d26d726b9/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [pinned installer](https://github.com/H-Rifki/Adblock-mod/blob/072faaa30505f9b77a85d5773ab43a94468c78ca/install.sh) before running it as root.
 
 ```sh
 (
@@ -63,7 +71,7 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/72646b83ffc0010a7d8567423589497d26d726b9/install.sh'
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/072faaa30505f9b77a85d5773ab43a94468c78ca/install.sh'
     sh "$d/install.sh"
 )
 ```
@@ -101,10 +109,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.3.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/72646b83ffc0010a7d8567423589497d26d726b9/dist/Adblock-mod-4.4.3.ipk'
-    printf '%s  %s\n' '7bf95a69f224cb2e7a88535d5f243a96a0c261ebda723c6c74e3e495d2b222fd' 'Adblock-mod-4.4.3.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.4.4.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/072faaa30505f9b77a85d5773ab43a94468c78ca/dist/Adblock-mod-4.4.4.ipk'
+    printf '%s  %s\n' '8e27e71f3a02b8484878a771816aeafb499f293ca5c3eae28db6b61e2c7e60fa' 'Adblock-mod-4.4.4.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.4.3.ipk"
+    opkg install "./Adblock-mod-4.4.4.ipk"
 )
 ```
 
@@ -135,10 +143,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.3.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/72646b83ffc0010a7d8567423589497d26d726b9/dist/Adblock-mod-4.4.3.apk'
-    printf '%s  %s\n' 'cee898b2722234a65b6eee6cbfb1864bc39689fa5b8cb53e4120ee41d2ed8c07' 'Adblock-mod-4.4.3.apk' | sha256sum -c -
+    download 'Adblock-mod-4.4.4.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/072faaa30505f9b77a85d5773ab43a94468c78ca/dist/Adblock-mod-4.4.4.apk'
+    printf '%s  %s\n' 'bf5b12f5bd742cbc3d9514cc36260b6320a4f65a054843f3d72b5d289cfbbf6a' 'Adblock-mod-4.4.4.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.4.3.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.4.4.apk"
 )
 ```
 
@@ -150,10 +158,10 @@ Open **Tools → Adblock Mod → Overview** in LuCI or check the service over SS
 
 ## Building and testing
 
-Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools 3.0.15. Use a root-mapped build environment for archive ownership, e.g. `unshare -Ur ./build.sh` where supported. Set APK to the absolute path of apk if needed. The script verifies the pinned r8 inputs and overlays src/. The original license notices remain in both packages. Check `cd dist && sha256sum -c SHA256SUMS` in a subshell. Run `sh tests/profiles.sh` and `python tests/ui.py` from the repo root with Chromium on PATH and Python Playwright installed.
+Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools 3.0.15. Use a root-mapped build environment for archive ownership, e.g. `unshare -Ur ./build.sh` where supported. Set APK to the absolute path of apk if needed. The script verifies the pinned r8 inputs and overlays src/. The original license notices remain in both packages. Check `cd dist && sha256sum -c SHA256SUMS` in a subshell. Run `sh tests/profiles.sh`, `sh tests/dns.sh`, `python tests/feeds.py` and `python tests/ui.py` from the repo root with Chromium on PATH and Python Playwright installed.
 
 ## Publishing future releases
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.4.4` and attach `Adblock-mod-4.4.4.apk`, `Adblock-mod-4.4.4.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The pinned installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.4.5` and attach `Adblock-mod-4.4.5.apk`, `Adblock-mod-4.4.5.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The pinned installer above is release-specific; for later versions use the matching release note.
