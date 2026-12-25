@@ -2,6 +2,22 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.4.4 — Quick feed controls
+
+### Added
+
+- Open the middle Active feeds tile to edit the three defaults and additional selected or active feeds. Manage All Feeds opens the full Feed Selection tab.
+- Reset Default Feeds asks for confirmation and selects only AdGuard Tracking, CERT Polska and OISD Big. Apply saves pending Overview settings and requests an Adblock restart.
+
+### Fixed
+
+- An empty runtime placeholder no longer counts as one active feed.
+- Automatic DNS selection now prefers a running dnsmasq over an idle SmartDNS. Existing explicit DNS choices are preserved.
+
+### Verification
+
+- Verified application payloads and checksums for IPK and unsigned APK v3. Tested the mobile panel with simulated LuCI, profile persistence and DNS process combinations. Physical router testing is pending.
+
 ## v4.4.3 — Editable DNS profiles
 
 ### Added

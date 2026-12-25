@@ -5,7 +5,7 @@ return baseclass.extend({
 	page(title, children) {
 		const theme = String(L.media() || '').split('/').filter(Boolean).pop() || '';
 		const page = E('section', { class: 'hab', 'data-theme': theme });
-		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=443' }),
+		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=444' }),
 			E('header', { class: 'hab-heading' }, [E('h2', {}, title)]), ...children);
 		return page;
 	},

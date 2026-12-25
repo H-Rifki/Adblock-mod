@@ -31,14 +31,14 @@ fi
 
 case "$manager" in
     opkg)
-        tag='v4.4.3'
-        package='Adblock-mod-4.4.3.ipk'
-        digest='7bf95a69f224cb2e7a88535d5f243a96a0c261ebda723c6c74e3e495d2b222fd'
+        tag='v4.4.4'
+        package='Adblock-mod-4.4.4.ipk'
+        digest='8e27e71f3a02b8484878a771816aeafb499f293ca5c3eae28db6b61e2c7e60fa'
         ;;
     apk)
-        tag='v4.4.3'
-        package='Adblock-mod-4.4.3.apk'
-        digest='cee898b2722234a65b6eee6cbfb1864bc39689fa5b8cb53e4120ee41d2ed8c07'
+        tag='v4.4.4'
+        package='Adblock-mod-4.4.4.apk'
+        digest='bf5b12f5bd742cbc3d9514cc36260b6320a4f65a054843f3d72b5d289cfbbf6a'
         ;;
     *)
         fail 'Usage: sh install.sh [opkg|apk]'

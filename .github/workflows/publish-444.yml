@@ -1,4 +1,4 @@
-name: Publish verified Adblock Mod 4.4.3
+name: Publish verified Adblock Mod 4.4.4
 on:
   push:
     branches: [main]
@@ -7,7 +7,7 @@ permissions:
   contents: write
 jobs:
   publish:
-    if: github.repository == 'H-Rifki/Adblock-mod' && github.event.before == 'e3e1abe3d63de3c317e8d5767b75e23b314c171b'
+    if: github.repository == 'H-Rifki/Adblock-mod' && github.event.before == '1083307a1df78b97b26b3df93da5127779f93490'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,11 +17,11 @@ jobs:
         run: |
           (cd dist && sha256sum -c SHA256SUMS)
           sh tests/profiles.sh
-          python3 .github/scripts/release_install_note.py --repo "$GITHUB_REPOSITORY" --tag v4.4.3 \
+          python3 .github/scripts/release_install_note.py --repo "$GITHUB_REPOSITORY" --tag v4.4.4 \
             --ipk "$(sha256sum dist/*.ipk | cut -d' ' -f1)" --apk "$(sha256sum dist/*.apk | cut -d' ' -f1)" > notes.md
-          sed -n '/^## v4.4.3 /,/^## v4.4.2-r8 /{ /^## v4.4.2-r8 /!p; }' CHANGELOG.md >> notes.md
-      - name: Publish v4.4.3
+          sed -n '/^## v4.4.4 /,/^## v4.4.3 /{ /^## v4.4.3 /!p; }' CHANGELOG.md >> notes.md
+      - name: Publish v4.4.4
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v4.4.3 --target "$GITHUB_SHA" --title 'Adblock Mod 4.4.3' --notes-file notes.md dist/Adblock-mod-4.4.3.ipk dist/Adblock-mod-4.4.3.apk dist/SHA256SUMS
+          gh release create v4.4.4 --target "$GITHUB_SHA" --title 'Adblock Mod 4.4.4' --notes-file notes.md dist/Adblock-mod-4.4.4.ipk dist/Adblock-mod-4.4.4.apk dist/SHA256SUMS

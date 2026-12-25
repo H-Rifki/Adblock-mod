@@ -5,7 +5,7 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.4.3
+v=4.4.4
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -30,9 +30,10 @@ for hook in post-install post-upgrade pre-deinstall; do
 done
 res=data/www/luci-static/resources
 install -m755 "$src/hornet.adblock" data/usr/libexec/rpcd/
+install -m755 "$src/adblock.sh" data/usr/bin/
 install -m644 "$src/groups.awk" data/usr/share/hornet-adblock/
 install -m644 "$src/luci-app-adblock.json" data/usr/share/luci/menu.d/
-install -m644 "$src/block.js" "$res/view/adblock/"
+install -m644 "$src/block.js" "$src/overview.js" "$res/view/adblock/"
 install -m644 "$src"/design.* "$res/hornet-adblock/"
 desc='Adblock Mod for LuCI with editable Basic, Balanced and Strict DNS profiles.'
 sed -i "s/^Version:.*/Version: $v/;s/^Description:.*/Description: $desc/;s/^Installed-Size:.*/Installed-Size: $(du -sb data|cut -f1)/" ctrl/control
