@@ -1,0 +1,231 @@
+#!/bin/sh
+
+catalog=/usr/share/hornet-adblock/services.tsv
+selection=/etc/adblock/hornet-block.selection
+ads=/usr/share/hornet-adblock/ads.domains
+init=/etc/init.d/adblock
+
+# Each profile has four independent switches. Store them with the service
+# selection so the existing lock, atomic replacement and rollback cover both.
+read_profiles() {
+	level=balanced
+	basic=1000
+	balanced=1110
+	strict=1111
+	[ -f "$selection" ] || return 0
+	# Legacy @ads included the entire list.
+	if grep -Fxq '@ads' "$selection"; then level=strict; fi
+	while IFS= read -r entry; do
+		case "$entry" in
+			@level:basic|@level:balanced|@level:strict) level=${entry#*:};;
+			@basic:[01][01][01][01]) basic=${entry#*:};;
+			@balanced:[01][01][01][01]) balanced=${entry#*:};;
+			@strict:[01][01][01][01]) strict=${entry#*:};;
+		esac
+	done < "$selection"
+}
+
+if [ "$1" = domains ]; then
+	[ -s "$selection" ] || exit 0
+	if grep -Fxq "@ads" "$selection"; then
+		read_profiles
+		case "$level" in
+			basic) mask=$basic;;
+			balanced) mask=$balanced;;
+			strict) mask=$strict;;
+		esac
+		awk -v mask="$mask" -f /usr/share/hornet-adblock/groups.awk "$ads" || exit 1
+	fi
+	awk -F '\t' '
+		FILENAME == ARGV[1] {
+			if ($0 ~ /^domain:[a-z0-9.-]+$/) print substr($0, 8)
+			else selected[$0] = 1
+			next
+		}
+		$1 in selected { n = split($4, domains, " "); for (i = 1; i <= n; i++) print domains[i] }' \
+		"$selection" "$catalog"
+	exit $?
+fi
+
+. /usr/share/libubox/jshn.sh
+
+error_reply() {
+	json_init
+	json_add_string error "$1"
+	json_dump
+}
+
+get_state() {
+	local id category title domains icon tab selected newline item
+	tab="$(printf '\t')"
+	newline='
+'
+	selected="${newline}$(cat "$selection" 2>/dev/null)${newline}"
+	json_init
+	json_add_boolean adblock_enabled "$([ "$(uci -q get adblock.global.adb_enabled)" = 1 ] && echo 1 || echo 0)"
+	case "$selected" in
+		*"${newline}@ads${newline}"*) json_add_boolean ads_enabled 1;;
+		*) json_add_boolean ads_enabled 0;;
+	esac
+	read_profiles
+	json_add_string level "$level"
+	json_add_string basic "$basic"
+	json_add_string balanced "$balanced"
+	json_add_string strict "$strict"
+	json_add_array services
+	while IFS="$tab" read -r id category title domains icon; do
+		[ -n "$id" ] || continue
+		json_add_object
+		json_add_string id "$id"
+		json_add_string category "$category"
+		json_add_string name "$title"
+		json_add_boolean icon "${icon:-0}"
+		case "$selected" in
+			*"${newline}${id}${newline}"*) json_add_boolean enabled 1;;
+			*) json_add_boolean enabled 0;;
+		esac
+		json_close_object
+	done < "$catalog"
+	json_close_array
+	json_add_array manual
+	if [ -f "$selection" ]; then
+		while IFS= read -r item; do
+			case "$item" in domain:*) json_add_string "" "${item#domain:}";; esac
+		done < "$selection"
+	fi
+	json_close_array
+	json_dump
+}
+
+set_state() (
+	local request id enabled type old previous temporary directory config_changed lockdir
+	directory=
+	lockdir=
+	trap '[ -z "$directory" ] || rm -rf "$directory"; [ -z "$lockdir" ] || rmdir "$lockdir"' EXIT
+	trap 'exit 1' HUP INT TERM
+	request="$(cat)"
+	json_load "$request" || { error_reply invalid; return; }
+	json_get_type type enabled
+	[ "$type" = boolean ] || { error_reply invalid; return; }
+	json_get_var enabled enabled
+	json_get_var id id
+	case "$enabled" in 0|1) ;; *) error_reply invalid; return;; esac
+	case "$id" in
+		all|ads) ;;
+		profile:basic:[01][01][01][01]|profile:balanced:[01][01][01][01]|profile:strict:[01][01][01][01])
+			[ "$enabled" = 1 ] || { error_reply invalid; return; }
+			;;
+		domain:*)
+			case "${id#domain:}" in ''|*[!a-z0-9.-]*) error_reply invalid_domain; return;; esac
+			[ "${#id}" -le 260 ] && printf '%s\n' "${id#domain:}" | awk -F. '
+				NF > 1 && $NF ~ /[a-z]/ {
+					for (i = 1; i <= NF; i++) {
+						if (length($i) > 63 || $i !~ /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/) exit 1
+					}
+					ok = 1
+				}
+				END {if (!ok) exit 1}
+			' || { error_reply invalid_domain; return; }
+			;;
+		''|*[!a-z0-9_]*) error_reply invalid; return;;
+		*)
+			awk -F '\t' -v id="$id" '$1 == id || $2 == id {found = 1} END {exit !found}' "$catalog" ||
+				{ error_reply invalid; return; }
+			;;
+	esac
+
+	# Some OpenWrt builds provide flock as a BusyBox applet without a separate package.
+	if command -v flock >/dev/null 2>&1; then
+		exec 9>/var/run/hornet-adblock-block.lock || { error_reply storage; return; }
+		flock -n 9 || { error_reply busy; return; }
+	else
+		mkdir -m 0700 /var/run/hornet-adblock-block.lock.d 2>/dev/null || { error_reply busy; return; }
+		lockdir=/var/run/hornet-adblock-block.lock.d
+	fi
+	[ ! -s /var/run/adblock.pid ] || { error_reply busy; return; }
+	"$init" enabled || { error_reply service_disabled; return; }
+
+	previous="$(uci -q get adblock.global.adb_enabled)"
+	[ -z "$previous" ] || [ "$previous" = 0 ] || [ "$previous" = 1 ] || { error_reply invalid; return; }
+	directory="$(mktemp -d /etc/adblock/.hornet-block.XXXXXX)" || { error_reply storage; return; }
+	temporary="$directory/selection"
+	old=/dev/null
+	if [ -f "$selection" ]; then
+		cp "$selection" "$directory/previous" || { error_reply storage; return; }
+		old="$directory/previous"
+	fi
+
+	read_profiles
+	case "$id" in
+		profile:*)
+			level=${id#profile:}
+			level=${level%:*}
+			case "$level" in
+				basic) basic=${id##*:};;
+				balanced) balanced=${id##*:};;
+				strict) strict=${id##*:};;
+			esac
+			id=ads
+			;;
+	esac
+	awk -F '\t' -v target="$id" -v on="$enabled" '
+		FILENAME == ARGV[1] { selected[$0] = 1; next }
+		target == "all" || $1 == target || $2 == target { if (on) print $1; next }
+		$1 in selected { print $1 }
+		END {
+			if (target == "ads") {
+				if (on) selected["@ads"] = 1
+				else delete selected["@ads"]
+			}
+			if ("@ads" in selected) print "@ads"
+			if (target ~ /^domain:/) {
+				if (on) selected[target] = 1
+				else delete selected[target]
+			}
+			for (entry in selected) if (entry ~ /^domain:/) print entry
+		}
+	' "$old" "$catalog" > "$temporary" || { error_reply storage; return; }
+
+	printf '%s\n' "@level:$level" "@basic:$basic" "@balanced:$balanced" "@strict:$strict" >> "$temporary" ||
+		{ error_reply storage; return; }
+
+	if [ "$enabled" = 1 ] && [ "$previous" != 1 ]; then
+		printf '%s\n' 'set adblock.global.adb_enabled=1' 'commit adblock' |
+			uci -q -t "$directory" batch || { error_reply config; return; }
+		[ "$(uci -q get adblock.global.adb_enabled)" = 1 ] || { error_reply config; return; }
+		config_changed=1
+	fi
+	if chmod 0600 "$temporary" && mv -f "$temporary" "$selection" && "$init" reload 9>&- >/dev/null 2>&1; then
+		json_init
+		json_add_boolean saved 1
+		json_dump
+		return
+	fi
+
+	if [ "$old" = /dev/null ]; then
+		rm -f "$selection"
+	else
+		mv -f "$old" "$selection"
+	fi
+	if [ "$config_changed" = 1 ]; then
+		{
+			if [ -n "$previous" ]; then
+				printf 'set adblock.global.adb_enabled=%s\n' "$previous"
+			else
+				printf '%s\n' 'delete adblock.global.adb_enabled'
+			fi
+			printf '%s\n' 'commit adblock'
+		} | uci -q -t "$directory" batch || { error_reply config; return; }
+	fi
+	error_reply reload
+)
+
+case "$1" in
+	list) printf '%s\n' '{"get":{},"set":{"id":"String","enabled":true}}';;
+	call)
+		case "$2" in
+			get) get_state;;
+			set) set_state;;
+			*) error_reply invalid;;
+		esac;;
+esac

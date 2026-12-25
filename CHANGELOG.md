@@ -2,6 +2,23 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.4.3 — Editable DNS profiles
+
+### Added
+
+- Basic, Balanced and Strict under Block ads. Each profile remembers four switches. Save changes activates the selected profile. Reset restores its draft defaults.
+- Source overlay, package build script and tests for profiles and the mobile UI.
+
+### Changed
+
+- Tools → Adblock Mod follows the LuCI theme automatically. The appearance selector and its saved override are gone.
+- New selections default to Balanced. Existing active r8 Ads selections retain full bundled coverage via Strict. Other configured feeds and manual blocks remain independent.
+- Package versions and tags now use X.Y.Z and vX.Y.Z.
+
+### Compatibility & verification
+
+- IPK and unsigned APK v3 share the same application files. Tested domain generation, profile persistence, simulated reload failure and the mobile view with mocked RPC. No physical router test.
+
 ## v4.4.2-r8 — Three default feed selections
 
 ### Changed

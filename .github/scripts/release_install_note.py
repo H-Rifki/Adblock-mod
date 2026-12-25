@@ -14,9 +14,9 @@ END = "<!-- adblock-auto-install-end -->"
 def build_note(repo, tag, hashes):
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         raise ValueError("Invalid repository")
-    match = re.fullmatch(r"v(\d+\.\d+\.\d+-r\d+)", tag)
+    match = re.fullmatch(r"v(\d+\.\d+\.\d+(?:-r\d+)?)", tag)
     if not match:
-        raise ValueError("Expected tag vX.Y.Z-rN")
+        raise ValueError("Expected tag vX.Y.Z")
     version = match.group(1)
     for ext in ("ipk", "apk"):
         if not re.fullmatch(r"[a-f0-9]{64}", hashes[ext]):
@@ -85,7 +85,7 @@ def upsert_section(body, note, start, end, prepend=False):
     return note + "\n\n" + body if prepend else body.rstrip() + "\n\n" + note
 
 def update_note(repo, tag, token):
-    match = re.fullmatch(r"v(\d+\.\d+\.\d+-r\d+)", tag)
+    match = re.fullmatch(r"v(\d+\.\d+\.\d+(?:-r\d+)?)", tag)
     if not match:
         print(f"Skipping nonstandard release tag {tag}")
         return

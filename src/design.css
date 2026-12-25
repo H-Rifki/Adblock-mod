@@ -1,0 +1,101 @@
+.hab {
+	--hab-bg: var(--cb-bg, var(--bg, var(--fs-bg, var(--fs-bg-base, var(--background-color-low, transparent)))));
+	--hab-panel: var(--cb-card-solid, var(--surface, var(--fs-panel, var(--fs-panel-base, var(--background-color-high, transparent)))));
+	--hab-ink: var(--cb-text, var(--text, var(--fs-text, var(--text-color-high, currentColor))));
+	--hab-line: var(--cb-border-strong, var(--border, var(--fs-border, var(--fs-border-base, var(--border-color-medium, #81818166)))));
+	--hab-accent: var(--cb-accent, var(--accent, var(--fs-accent, var(--fs-accent-base, var(--primary-color-high, #1976d2)))));
+	--hab-on: var(--cb-on-accent, var(--accent-ink, var(--fs-on-accent, #fff)));
+	--hab-raised: color-mix(in srgb, var(--hab-accent) 9%, var(--hab-panel));
+	--hab-radius: var(--cb-radius-md, 7px);
+	--hab-hero: color-mix(in srgb, var(--hab-accent) 12%, var(--hab-panel));
+	--hab-hero-ink: var(--hab-ink);
+	color: var(--hab-ink);
+	background: var(--hab-bg);
+	container-type: inline-size;
+}
+.hab[data-theme^="bootstrap"] { --hab-radius: 4px; }
+.hab[data-theme="vantage"] { --hab-radius: 5px; }
+.hab .hab-heading, .hab .hab-actions, .hab .hab-row, .hab .hab-hero {
+	display: flex; align-items: center; gap: .8rem;
+}
+.hab .hab-heading, .hab .hab-row, .hab .hab-hero { justify-content: space-between; }
+.hab .hab-heading { margin: 0 0 1rem; flex-wrap: wrap; }
+.hab h2, .hab h3, .hab p { color: inherit; }
+.hab .hab-heading h2 { margin: 0; font-size: clamp(1.6rem, 4vw, 2.5rem); }
+.hab .hab-hero {
+	position: relative; overflow: hidden; isolation: isolate; flex-wrap: wrap;
+	border-radius: var(--hab-radius); border: 1px solid var(--hab-line);
+	background: var(--hab-hero); color: var(--hab-hero-ink); padding: 1.15rem;
+}
+.hab .hab-hero::before {
+	content: ""; position: absolute; z-index: -1; pointer-events: none;
+	width: min(35%, 15rem); right: 0; top: 0; height: 100%;
+	background: var(--hab-accent); opacity: .24;
+	clip-path: polygon(42% 0, 100% 0, 100% 16%, 32% 73%, 56% 26%, 0 48%);
+}
+.hab .hab-hero h3 { font-size: 1.55rem; margin: 0 0 .4rem; }
+.hab .hab-hero p { margin: .2rem 0; }
+.hab .hab-hero .hab-switch-label { display: flex; align-items: center; gap: .65rem; }
+.hab .hab-actions { margin: .75rem 0; flex-wrap: wrap; }
+.hab input:not([type="checkbox"]), .hab select, .hab textarea {
+	background: var(--hab-panel); color: var(--hab-ink); border-color: var(--hab-line);
+	border-radius: var(--hab-radius); min-width: 0; max-width: 100%;
+}
+.hab .hab-search { flex: 1 1 12rem; min-height: 2.55rem; }
+.hab .hab-categories { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 0 0 1rem; }
+.hab .hab-btn, .hab .hab-category {
+	text-shadow: none; box-shadow: none; background: var(--hab-panel);
+	color: var(--hab-ink); border: 1px solid var(--hab-line); border-radius: var(--hab-radius);
+	padding: .5rem .75rem; cursor: pointer; min-height: 2.6rem;
+}
+.hab .hab-category {
+	background: var(--hab-raised); display: grid; gap: .25rem; justify-items: center;
+	white-space: normal; text-align: center; line-height: 1.2; padding-inline: .2rem;
+}
+.hab .hab-primary, .hab .hab-category[aria-pressed="true"] {
+	background: var(--hab-accent); color: var(--hab-on); border-color: var(--hab-accent);
+}
+.hab .hab-btn:disabled { opacity: .55; cursor: default; }
+.hab :focus-visible { outline: 2px solid var(--hab-accent); outline-offset: 3px; }
+.hab .hab-category-icon { font-size: 1.1rem; }
+.hab .hab-list { border-block-start: 1px solid var(--hab-line); }
+.hab .hab-row { padding: .55rem .3rem; min-height: 2.75rem; border-bottom: 1px solid var(--hab-line); }
+.hab .hab-row[hidden], .hab [hidden] { display: none !important; }
+.hab .hab-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.hab .hab-name small { display: block; opacity: .8; }
+.hab .hab-icon {
+	width: 1.3rem; height: 1.3rem; flex: 0 0 1.3rem; background: currentColor;
+	mask-size: contain; mask-position: center; mask-repeat: no-repeat;
+}
+.hab .hab-icon:not([style]) { border-radius: 50%; opacity: .25; width: .8rem; height: .8rem; }
+.hab input.hab-switch {
+	appearance: none; -webkit-appearance: none; width: 2.55rem; height: 1.45rem; cursor: pointer;
+	border: 1px solid var(--hab-line); border-radius: 999px; flex-shrink: 0; margin: 0;
+	background: #7778; position: relative; vertical-align: middle;
+}
+.hab input.hab-switch::before {
+	content: ""; position: absolute; width: 1rem; height: 1rem; border-radius: 50%;
+	top: .15rem; inset-inline-start: .17rem; background: #fff; box-shadow: 0 1px 3px #0005;
+}
+.hab input.hab-switch:checked { background: var(--hab-accent); }
+.hab input.hab-switch:checked::before { inset-inline-start: 1.25rem; background: var(--hab-on); }
+.hab input.hab-switch:disabled { cursor: default; opacity: .65; }
+.hab .hab-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .65rem; margin: .75rem 0 1rem; }
+.hab .hab-metric { padding: .8rem; border-radius: var(--hab-radius); background: var(--hab-raised); border: 1px solid var(--hab-line); }
+.hab .hab-metric strong { display: block; font-size: clamp(1rem, 4vw, 1.7rem); overflow-wrap: anywhere; }
+.hab .hab-bar { flex: 0 0 26%; height: .4rem; accent-color: var(--hab-accent); }
+.hab .hab-status { min-height: 1.4em; }
+.hab .hab-table { overflow-x: auto; }
+.hab table { color: inherit; width: 100%; border-collapse: collapse; }
+.hab th, .hab td { text-align: start; padding: .5rem; border-bottom: 1px solid var(--hab-line); color: inherit; }
+.hab summary { cursor: pointer; padding-block: .65rem; }
+.hab .hab-editor { width: 100%; font-family: monospace; }
+@container (max-width: 430px) {
+	.hab .hab-categories { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.hab .hab-levels { flex: 1 0 100%; min-width: 0; }
+.hab .hab-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .35rem; margin: .6rem 0; }
+.hab .hab-options button { padding: .55rem .15rem; min-width: 0; font-size: inherit; }
+.hab .hab-levels summary { padding: .8rem 0; cursor: pointer; font-weight: bold; }
+.hab .hab-levels .hab-actions { justify-content: space-between; flex-wrap: wrap; margin-top: .7rem; }

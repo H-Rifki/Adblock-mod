@@ -1,0 +1,56 @@
+#!/bin/sh
+# Build from the two pinned r8 packages with GNU tar and apk-tools 3.
+set -eu
+export LC_ALL=C
+src=$PWD/src
+out=$PWD/dist
+apk=${APK:-apk}
+v=4.4.3
+mkdir -p "$out"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+for ext in ipk apk; do
+ if [ -n "${BASE_DIR:-}" ]; then cp "$BASE_DIR/old.$ext" "old.$ext"
+ else curl -fsSL "https://github.com/H-Rifki/Adblock-mod/releases/download/v4.4.2-r8/Adblock-mod-4.4.2-r8.$ext" -o "old.$ext"; fi
+done
+sha256sum -c <<'SUM'
+a0c8e4e127e646fb1e8c3ca5f6ffd0b98df9d3eb2898a05c375ab2688aea3d72  old.ipk
+907feb13338bd7dec4d8912c145c29e3d0306bccf5aa8620340f9a7dfd38fbf2  old.apk
+SUM
+mkdir ctrl data base
+tar xzf old.ipk
+tar xf control.tar.gz -C ctrl
+tar xf data.tar.gz -C data
+(cd base && "$apk" extract --allow-untrusted --no-chown ../old.apk)
+"$apk" adbdump old.apk > dump
+for hook in post-install post-upgrade pre-deinstall; do
+ awk -v key="$hook:" '$1==key {p=1;next} p && !/^    / {exit} p {print substr($0,5)}' dump > "$hook"
+ grep -q '^#!/bin/sh' "$hook"
+done
+res=data/www/luci-static/resources
+install -m755 "$src/hornet.adblock" data/usr/libexec/rpcd/
+install -m644 "$src/groups.awk" data/usr/share/hornet-adblock/
+install -m644 "$src/luci-app-adblock.json" data/usr/share/luci/menu.d/
+install -m644 "$src/block.js" "$res/view/adblock/"
+install -m644 "$src"/design.* "$res/hornet-adblock/"
+desc='Adblock Mod for LuCI with editable Basic, Balanced and Strict DNS profiles.'
+sed -i "s/^Version:.*/Version: $v/;s/^Description:.*/Description: $desc/;s/^Installed-Size:.*/Installed-Size: $(du -sb data|cut -f1)/" ctrl/control
+pack() {
+ tar --format=gnu --mtime=@1798156800 --owner=0 --group=0 --sort=name -cf - "$@" > "$work/payload.tar"
+ gzip -n9c "$work/payload.tar"
+}
+pack -C ctrl . > control.tar.gz
+pack -C data . > data.tar.gz
+pack ./control.tar.gz ./data.tar.gz ./debian-binary > "$out/Adblock-mod-$v.ipk"
+cp -a base/lib/apk data/lib/
+echo /usr/share/hornet-adblock/groups.awk >> data/lib/apk/packages/hornet-adblock.list
+find data -exec touch -d @1798156800 {} +
+"$apk" mkpkg --files data -I 'name:hornet-adblock' -I "version:$v" -I 'arch:noarch' \
+ -I "description:$desc" -I 'license:GPL-3.0-or-later AND Apache-2.0 AND CC-BY-SA-3.0' \
+ -I 'depends:ca-bundle coreutils coreutils-sort gawk jshn jsonfilter libc luci-base rpcd' \
+ -I "provides:adblock=$v adblock-any=$v luci-app-adblock=$v luci-app-adblock-any=$v" \
+ -I 'replaces:adblock luci-app-adblock' --script post-install:post-install \
+ --script post-upgrade:post-upgrade --script pre-deinstall:pre-deinstall -o "$out/Adblock-mod-$v.apk"
+cd "$out"
+sha256sum "Adblock-mod-$v.apk" "Adblock-mod-$v.ipk" > SHA256SUMS
