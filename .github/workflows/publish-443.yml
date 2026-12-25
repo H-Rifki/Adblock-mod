@@ -1,0 +1,27 @@
+name: Publish verified Adblock Mod 4.4.3
+on:
+  push:
+    branches: [main]
+    paths: ['dist/SHA256SUMS']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'H-Rifki/Adblock-mod' && github.event.before == 'e3e1abe3d63de3c317e8d5767b75e23b314c171b'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check packages and prepare release notes
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          sh tests/profiles.sh
+          python3 .github/scripts/release_install_note.py --repo "$GITHUB_REPOSITORY" --tag v4.4.3 \
+            --ipk "$(sha256sum dist/*.ipk | cut -d' ' -f1)" --apk "$(sha256sum dist/*.apk | cut -d' ' -f1)" > notes.md
+          sed -n '/^## v4.4.3 /,/^## v4.4.2-r8 /{ /^## v4.4.2-r8 /!p; }' CHANGELOG.md >> notes.md
+      - name: Publish v4.4.3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v4.4.3 --target "$GITHUB_SHA" --title 'Adblock Mod 4.4.3' --notes-file notes.md dist/Adblock-mod-4.4.3.ipk dist/Adblock-mod-4.4.3.apk dist/SHA256SUMS
