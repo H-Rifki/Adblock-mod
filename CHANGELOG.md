@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc8 — Keep Auto Learn IPs open
+
+- Save one service preference using the existing write RPC without triggering global LuCI Apply. Keep the selected service, panel and scroll position.
+- Separate IP learning readiness from TikTok Video + LIVE diagnostics. Retry another configured WAN DNS server when needed, handle numbered replies and add three hosts.
+- Test preference isolation, mobile toggles, resolver fallback and errors with simulated dependencies. Playback enforcement needs on-device testing.
+
 ## v4.6.0-rc7 — Per-service status and TikTok video filtering
 
 - Limit Pending to changed services during manual block and unblock. Preserve other states during reload.

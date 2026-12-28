@@ -1,4 +1,4 @@
-# Adblock-mod 4.6.0-rc7 · Test build
+# Adblock-mod 4.6.0-rc8 · Test build
 
 [Install over SSH](#install-over-ssh) · [Changes](CHANGELOG.md)
 
@@ -8,7 +8,7 @@ Back up /etc/config/adblock and /etc/adblock off the router. This test build has
 
 **Xiaomi Mi Router 4A Gigabit and other 128 MB routers** require a compatible OpenWrt installation with LuCI, package dependencies and sufficient free space. Do not run this installer on stock MiWiFi. Check with `ubus call system board`, `free` and `df -h /overlay`. The package uses one feed worker on devices reporting at most 128 MiB. Before enabling filtering, deselect OISD Big and other large feeds under Settings → Feed Selection. Start with Basic and a small feed. Basic changes only the built-in groups. Leave DNS reporting off. Persistent snapshots require more than 8 MiB left over after the new file. Verify memory and DNS responses after a reload and reboot.
 
-## Service selection in 4.6.0 RC7
+## Service selection in 4.6.0 RC8
 
 Under **Blocked Services → Schedules**, choose an app or website. The panel follows your choice and starts hidden. All 145 services support DNS-based schedules. Only Telegram has Enhanced and Strict in this build. For custom domains use **Blocked Services → Blocklist** for DNS filtering.
 
@@ -20,7 +20,9 @@ The displayed schedule is the editable list. DNS schedule status comes from the 
 
 ## TikTok Video + LIVE
 
-Open **Blocked Services → Services → Auto Learn IPs → TikTok**. Choose **TikTok Video + LIVE IP filter** and confirm. This separate option starts off and does not require a learning period or dnsmasq nftset. Use the normal TikTok switch or schedule. When blocked, all routed clients are subject to the filter. The router queries ten fixed hostnames via the first usable WAN nameserver in /tmp/resolv.conf.d/resolv.conf.auto, potentially outside your usual encrypted DNS path. Shared IPs can affect unrelated sites. Turn off the option to remove these IP rules.
+Open **Blocked Services → Services → Auto Learn IPs → TikTok**. Choose **TikTok Video + LIVE IP filter** and confirm. This separate option starts off and does not require a learning period or dnsmasq nftset. Use the normal TikTok switch or schedule. When blocked, all routed clients are subject to the filter. The router queries 13 fixed hostnames via WAN DNS from /tmp/resolv.conf.d/resolv.conf.auto or /tmp/resolv.conf.auto, retrying a second resolver if the first yields no usable addresses, potentially outside your usual encrypted DNS path. Shared IPs can affect unrelated sites. Turn off the option to remove these IP rules.
+
+The TikTok panel shows learned rule readiness separately from video resolver results and matching packet drops. A zero count cannot confirm playback is blocked. If the rule is missing, check the panel and run `cat /var/run/hornet-video/status` and `nft list chain inet hornet_video clients`.
 
 The clock checks roughly every 15 seconds. Successful answers replace the dedicated nftables sets every ten minutes and expire after fifteen minutes. Check with `nft list table inet hornet_video`. Drops count matching packets since the last rebuild. A missing table can indicate no current block, no WAN DNS answers or missing nft support. Different CDN addresses, cached content, offloaded connections, proxies, VPNs and mobile data can still allow playback. Test fresh streams on Wi-Fi alone. Tests use simulated firewall and resolver responses.
 
@@ -28,7 +30,7 @@ Only changed services show Pending during a save. While waiting, Services checks
 
 ## Auto Learn IPs in Services
 
-Open **Blocked Services → Services → Auto Learn IPs**. Select one service first and turn on learning while allowed. Confirm to apply pending changes. Then use its normal Services switch to block DNS and learned addresses. Turning that switch off leaves active schedules in effect. The Telegram entry offers its own modes. The “All except Telegram” option changes all 144 learning preferences together and may require substantial memory. Avoid this on small routers.
+Open **Blocked Services → Services → Auto Learn IPs**. Select one service first and turn on learning while allowed. Confirm to save the selected preference in place. The panel stays open while Adblock reloads. Then use its normal Services switch to block DNS and learned addresses. Turning that switch off leaves active schedules in effect. The Telegram entry offers its own modes. The “All except Telegram” option changes all 144 learning preferences together and may require substantial memory. Avoid this on small routers.
 
 Status refreshes every ten seconds while Services is visible. For learned IP rules, drops count forwarded packets dropped by the current pair of IPv4 and IPv6 rules. Counters reset when rules are rebuilt. Zero can mean empty address sets, a successful DNS block or no matching traffic. The header count tracks manual selections.
 
@@ -141,12 +143,12 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.6.0-rc7** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.6.0-rc8** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.6.0_rc7` | [Adblock-mod-4.6.0-rc7.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5f093d2533a16cf4783f33f72c4bbbae56c24ea5/dist/Adblock-mod-4.6.0-rc7.apk) |
-| IPK | `4.6.0~rc7` | [Adblock-mod-4.6.0-rc7.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5f093d2533a16cf4783f33f72c4bbbae56c24ea5/dist/Adblock-mod-4.6.0-rc7.ipk) |
+| APK | `4.6.0_rc8` | [Adblock-mod-4.6.0-rc8.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/40c1265ac19f1c053d4e911aa976d1a2ea1da9b7/dist/Adblock-mod-4.6.0-rc8.apk) |
+| IPK | `4.6.0~rc8` | [Adblock-mod-4.6.0-rc8.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/40c1265ac19f1c053d4e911aa976d1a2ea1da9b7/dist/Adblock-mod-4.6.0-rc8.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -154,7 +156,7 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc7/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc8/install.sh) before running it as root.
 
 ```sh
 (
@@ -180,8 +182,8 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc7/install.sh'
-    echo '4d760ec5c234c0a0f75d5cd1dcd73540136ba57269309765a9347105a3f12324  '"$d/install.sh" | sha256sum -c -
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc8/install.sh'
+    echo '090754f36b3acc2417c56e10be12b2c701386c1c8616b095d4d289e81ae3cbb2  '"$d/install.sh" | sha256sum -c -
     sh "$d/install.sh"
 )
 ```
@@ -219,10 +221,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.6.0-rc7.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5f093d2533a16cf4783f33f72c4bbbae56c24ea5/dist/Adblock-mod-4.6.0-rc7.ipk'
-    printf '%s  %s\n' '63549b38042eada9520129bb36ef0a6bdfcb995901d28bd2568d3bf8c85c1bf2' 'Adblock-mod-4.6.0-rc7.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc8.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/40c1265ac19f1c053d4e911aa976d1a2ea1da9b7/dist/Adblock-mod-4.6.0-rc8.ipk'
+    printf '%s  %s\n' '0eaf73de204c79afc3fde75d91eabf474a0ff965914fbd5e7ada82f3e6a1d830' 'Adblock-mod-4.6.0-rc8.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.6.0-rc7.ipk"
+    opkg install "./Adblock-mod-4.6.0-rc8.ipk"
 )
 ```
 
@@ -253,10 +255,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.6.0-rc7.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5f093d2533a16cf4783f33f72c4bbbae56c24ea5/dist/Adblock-mod-4.6.0-rc7.apk'
-    printf '%s  %s\n' 'b7c76cc1b53e5e6c649052982275df3e0caafdb1990fd1acf617d087074de343' 'Adblock-mod-4.6.0-rc7.apk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc8.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/40c1265ac19f1c053d4e911aa976d1a2ea1da9b7/dist/Adblock-mod-4.6.0-rc8.apk'
+    printf '%s  %s\n' '06ac597f0f00af733453ec3aebab41ddc24a70ed9eb3bad6386b3059660caca9' 'Adblock-mod-4.6.0-rc8.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc7.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc8.apk"
 )
 ```
 
@@ -274,4 +276,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.6.0-rc7` and attach `Adblock-mod-4.6.0-rc7.apk`, `Adblock-mod-4.6.0-rc7.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.6.0-rc8` and attach `Adblock-mod-4.6.0-rc8.apk`, `Adblock-mod-4.6.0-rc8.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
