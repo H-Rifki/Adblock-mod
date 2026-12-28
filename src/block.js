@@ -553,7 +553,7 @@ return view.extend({
                 applied!==item.input.checked?tr('Check status'):
                 !active?(has('learning')?tr('Allowed · learning'):tr('Allowed')):
                 (scheduled?tr('Scheduled')+' · ':'')+(ip?tr('DNS + IP rules'):tr('DNS rules loaded'))+
-                (live?' · Video + LIVE · '+runtime.video_hits+' '+tr('drops'):
+                (live?' · Video + LIVE · '+runtime.video_hits+' '+tr('drops')+(hits?' · '+tr('Learned IPs')+': '+hits.split('=')[1]+' '+tr('drops'):''):
                  id==='tiktok'&&preference('adb_video')==='1'?' · '+tr('Video IP filter unavailable'):
                  hits?' · '+hits.split('=')[1]+' '+tr('drops'):'');
         }

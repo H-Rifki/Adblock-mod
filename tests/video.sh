@@ -3,7 +3,7 @@ set -eu
 t=$(mktemp -d)
 export t
 trap 'rm -rf "$t"' EXIT
-tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/libexec/hornet-video | sed "s|/var/run/|$t/|g;s|/etc/adblock/hornet-block.selection|$t/manual|g;s|/tmp/resolv.conf.auto|$t/legacy|g;s|/tmp/resolv.conf.d/resolv.conf.auto|$t/wan|g;s|/usr/libexec/hornet-clock|$t/current|g" >"$t/video"
+tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/libexec/hornet-video | sed "s|/var/run/|$t/|g;s|/proc/net/nf_conntrack|$t/ct|g;s|/etc/adblock/hornet-block.selection|$t/manual|g;s|/tmp/resolv.conf.auto|$t/legacy|g;s|/tmp/resolv.conf.d/resolv.conf.auto|$t/wan|g;s|/usr/libexec/hornet-clock|$t/current|g" >"$t/video"
 tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/bin/adblock.sh | sed -n "/^f_video_sync()/,/^}/p" | sed "s|/usr/libexec/hornet-video|$t/video|g;s|/var/run/|$t/|g" >"$t/hook"
 chmod +x "$t/video"
 tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/libexec/hornet-clock | sed "s|/var/run/|$t/|g;s|/usr/libexec/hornet-video|$t/video|g;s|/usr/libexec/hornet-telegram|true|g" >"$t/watch"
@@ -105,10 +105,27 @@ echo '#!/bin/sh
 exit 1' >sleep
 chmod +x sleep
 rm -rf hornet-video
-sh ./watch watch rc9
+sh ./watch watch rc10
 test -s hornet-clock.tick
 grep -q '^sync ' hornet-video/last
 sh video status >report
 grep -q 'TikTok manual ON' report
 test -s batch
 echo 'PASS watcher creates video state from a clean start'
+cat >nft <<'END'
+#!/bin/sh
+case "$2" in
+ set) echo "elements = { 203.0.113.1 expires 3m }";;
+ chain) echo "ip daddr @v4_tiktok counter packets 32 bytes 911 drop";;
+esac
+END
+cat >ct <<'END'
+ipv4 tcp ESTABLISHED src=192.168.1.9 dst=203.0.113.1 dport=443 src=203.0.113.1 dst=8.8.8.8 [HW_OFFLOAD]
+ipv4 udp src=192.168.1.9 dst=203.0.113.2 dport=443 [ASSURED]
+ipv4 tcp ESTABLISHED src=192.168.1.8 dst=203.0.113.1 dport=443 [OFFLOAD]
+END
+SSH_CONNECTION='192.168.1.9 1234 192.168.1.1 22' sh video check >report
+grep -q 'matches: 1 HW: 1 SW: 0' report
+grep -q 'all apps): 1' report
+if grep -Eq '192\.168|203\.0' report; then exit 1; fi
+echo 'PASS aggregate IPv4 flow check isolates SSH client'

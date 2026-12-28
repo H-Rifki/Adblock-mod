@@ -47,6 +47,9 @@ echo tiktok >manual
 sh hornet-ipguard sync youtube
 grep -q '@v4_tiktok counter drop' batch
 grep -q '@v6_youtube counter drop' batch
+grep -q 'ct direction reply ip saddr @v4_tiktok counter drop' batch
+grep -q 'ct direction reply ip6 saddr @v6_youtube counter drop' batch
+awk '/saddr @v4_tiktok/{x=NR} /ip daddr .*return/{if(!x||x>=NR)exit 1}' batch
 if grep -q 'delete table' batch; then exit 1; fi
 IDS=tiktok sh hornet-ipguard prepare >/dev/null
 grep -q 'delete set .*v4_youtube' batch
@@ -65,10 +68,11 @@ sh hornet-ipguard sync tiktok
 grep -q '@v4_tiktok counter drop' batch
 sh hornet-ipguard sync
 if grep -q '@v4_tiktok counter drop' batch; then exit 1; fi
-chain='ip daddr @v4_tiktok counter packets 6 bytes 120 drop
+chain='ct direction reply ip saddr @v4_tiktok counter packets 4 bytes 555 drop
+ip daddr @v4_tiktok counter packets 6 bytes 120 drop
 ip6 daddr @v6_tiktok counter packets 2 bytes 200 drop
 ip daddr @v4_youtube counter packets 7 bytes 233 drop'
 sed -n '/stats=$(printf/,/hits\[id\]}.*)/p' hornet.adblock >parse
 . ./parse
-test "$stats" = 'tiktok=8'
+test "$stats" = 'tiktok=12'
 echo 'PASS manual OFF during schedule, expiry and dual-stack packet counters'

@@ -85,8 +85,9 @@ get_state() {
 			json_add_string learning "$(cat /var/run/hornet-ipguard/ids)"
 			local stats
 			stats=$(printf '%s\n' "$chain" | awk '
-				$2=="daddr" && $3~/^@v[46]_[a-z0-9_]+$/ && $4=="counter" && $5=="packets" && $9=="drop" {
-					id=substr($3,5); hits[id]+=$6; family[id,substr($3,3,1)]=1
+				$1=="ct" && $2=="direction" && $3=="reply" {sub(/^ct direction reply[[:space:]]+/,"")}
+				($2=="daddr" || $2=="saddr") && $3~/^@v[46]_[a-z0-9_]+$/ && $4=="counter" && $5=="packets" && $9=="drop" {
+					id=substr($3,5); hits[id]+=$6; if($2=="daddr")family[id,substr($3,3,1)]=1
 				}
 				END {for(id in hits) if(family[id,4] && family[id,6]) printf "%s=%.0f\n",id,hits[id]}')
 			json_add_string guarding "$(printf '%s\n' "$stats" | cut -d= -f1)"

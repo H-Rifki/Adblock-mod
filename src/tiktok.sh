@@ -3,6 +3,53 @@
 set -eu
 umask 077
 dir=/var/run/hornet-video
+# Aggregate only this SSH client's tracked IPv4 flows. Never print peer IPs.
+if [ "${1:-}" = check ]; then
+ client=${SSH_CONNECTION:-${SSH_CLIENT:-}}
+ client=${client%% *}
+ case "$client" in ''|*[!0-9.]*) echo 'Use IPv4 SSH from the phone being tested'; exit 1;; esac
+ tmp=$(mktemp -d /tmp/hornet-check.XXXXXX)
+ trap 'rm -rf "$tmp"' EXIT
+ for table in hornet_services hornet_video; do
+  setname=v4
+  if [ "$table" = hornet_services ]; then setname=v4_tiktok; fi
+  if nft list set inet "$table" "$setname" >"$tmp/set" 2>/dev/null; then
+   awk '{for(i=2;i<=NF;i++)if($i=="expires" && $(i-1)~/^[0-9.]+$/)print $(i-1)}' "$tmp/set" >"$tmp/$table"
+   echo "$table IPv4: $(wc -l <"$tmp/$table")"
+  else
+   echo "$table missing"
+   : >"$tmp/$table"
+  fi
+  nft list chain inet "$table" clients 2>/dev/null | awk -v t="$table" '
+   /counter packets/ && (t=="hornet_video" || /@v[46]_tiktok /) {for(i=1;i<NF;i++)if($i=="packets")n+=$(i+1);seen=1}
+   END{if(seen)print "Drops:",n+0;else print "Rules missing"}'
+ done
+ if [ -r /proc/net/nf_conntrack ]; then
+  source=/proc/net/nf_conntrack
+ elif command -v conntrack >/dev/null && conntrack -L -f ipv4 -s "$client" >"$tmp/flows" 2>/dev/null; then
+  source="$tmp/flows"
+ else
+  echo 'Flow data unavailable'; exit 0
+ fi
+ awk -v client="$client" '
+  FILENAME!=ARGV[3] {known[$1]=1;next}
+  {
+   src=dst=port=""
+   for(i=1;i<=NF;i++){
+    if(!src && $i~/^src=/)src=substr($i,5)
+    if(!dst && $i~/^dst=/)dst=substr($i,5)
+    if(!port && $i~/^dport=/)port=substr($i,7)
+   }
+   if(src!=client || !dst)next
+   if(dst in known){
+    matched++
+    if(/\[HW_OFFLOAD\]/)hw++
+    else if(/\[OFFLOAD\]/)sw++
+   }else if(port==443 && /ASSURED|ESTABLISHED|OFFLOAD/)other++
+  }
+  END{print "Phone IPv4 tracked matches:",matched+0,"HW:",hw+0,"SW:",sw+0;print "Other 443 flows (all apps):",other+0}' "$tmp/hornet_services" "$tmp/hornet_video" "$source"
+ exit
+fi
 if [ "${1:-}" = status ]; then
  for k in adb_enabled adb_video; do echo "$k=$(uci -q get adblock.global.$k || echo unset)"; done
  if grep -Fxq tiktok /etc/adblock/hornet-block.selection 2>/dev/null; then echo "TikTok manual ON"; else echo "TikTok manual OFF"; fi

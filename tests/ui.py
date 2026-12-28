@@ -301,7 +301,7 @@ with sync_playwright() as p:
     assert page.evaluate('prefs.adb_telegram')=='strict'
     print('Services IP controls, cancellation, reload, scheduled status and drops OK')
     page.evaluate("""()=>{
-      window.snap={filter_status:'enabled',applied_manual:'tiktok',adblock_enabled:true,video_hits:'4'};
+      window.snap={filter_status:'enabled',applied_manual:'tiktok',adblock_enabled:true,video_hits:'4',drops:'tiktok=17'};
       window.rpc.declare=spec=>spec.method==='get'?async()=>({...snap}):writeGuard;
       window.setInterval=fn=>{window.tick=fn;return 77};
     }""")
@@ -316,6 +316,7 @@ with sync_playwright() as p:
         page.evaluate("async()=>{snap.filter_status='running';snap.applied_manual='';await tick()}")
         assert rows.filter(has_text='Pending').count()==1
         assert 'Pending' in rows.filter(has_text='telegram').inner_text()
+        assert '17 drops' in rows.filter(has_text='tiktok').inner_text()
         assert '4 drops' in rows.filter(has_text='tiktok').inner_text()
         assert 'Allowed' in rows.filter(has_text='reddit').inner_text()
         page.evaluate("async value=>{snap.filter_status='enabled';snap.applied_manual=value;await tick()}",value)

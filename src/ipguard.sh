@@ -67,10 +67,19 @@ else
  exit 0
 fi
 # Exclude local and special addresses. Never drop entire provider prefixes.
-cat >>"$tmp/batch" <<'RULES'
-add rule inet hornet_services clients ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4 } return
-add rule inet hornet_services clients ip6 daddr != 2000::/3 return
-RULES
+# Return traffic has already undergone reverse NAT. Check the public
+# source before the local destination exemption. Limit this to replies.
+private='0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4'
+{
+ echo "add rule inet $table clients ct direction reply ip saddr { $private } return"
+ echo "add rule inet $table clients ct direction reply ip6 saddr != 2000::/3 return"
+ while read -r id; do
+  echo "add rule inet $table clients ct direction reply ip saddr @v4_$id counter drop"
+  echo "add rule inet $table clients ct direction reply ip6 saddr @v6_$id counter drop"
+ done <"$tmp/active"
+ echo "add rule inet $table clients ip daddr { $private } return"
+ echo "add rule inet $table clients ip6 daddr != 2000::/3 return"
+} >>"$tmp/batch"
 while read -r id; do
  echo "add rule inet $table clients ip daddr @v4_$id counter drop"
  echo "add rule inet $table clients ip6 daddr @v6_$id counter drop"
