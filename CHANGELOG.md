@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc5 — Service filtering test build
+
+- Extend TikTok video, LIVE and delivery domains. Reuse matching feed caches when service selections change.
+- Show pending and applied rules. Add optional dnsmasq nftset learning per service alongside dedicated Telegram modes.
+- Test manual and scheduled expansion for 145 services and mock firewall transitions. Hardware testing remains outstanding.
+
 ## v4.6.0-rc4 — Service-specific controls
 
 - Replaced the permanent Telegram panel with a selection-based Blocking Mode panel. Other services and custom domains use DNS filtering.
