@@ -68,7 +68,16 @@ get_state() {
 	if [ -x /usr/libexec/hornet-telegram ]; then
 		json_add_string telegram_firewall "$(/usr/libexec/hornet-telegram status)"
 		json_add_string applied_manual "$(cat /var/run/hornet-manual 2>/dev/null)"
-		json_add_string video_status "$(cat /var/run/hornet-video/status 2>/dev/null)"
+		local monitor tick video_status
+		tick="$(cat /var/run/hornet-clock.tick 2>/dev/null)"
+		monitor="Watcher offline"
+		case "$tick" in ''|*[!0-9]*) ;; *)
+			if [ -f /var/run/hornet-clock.enabled ] && [ "$tick" -ge "$(($(date +%s)-60))" ]; then monitor="Watcher online"; fi;;
+		esac
+		json_add_string video_monitor "$monitor"
+		video_status="$(cat /var/run/hornet-video/status 2>/dev/null)"
+		if [ ! -x /usr/libexec/hornet-video ]; then video_status="Video helper missing"; fi
+		json_add_string video_status "$video_status"
 		if [ -s /var/run/hornet-video/next ] && [ "$(cat /var/run/hornet-video/next)" -gt "$(($(date +%s)-300))" ]; then
 			json_add_string video_hits "$(nft list chain inet hornet_video clients 2>/dev/null | awk '/ counter packets .* drop/ {n++; hits+=$6} END{if(n==4)print hits+0}')"
 		fi

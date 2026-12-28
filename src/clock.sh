@@ -18,6 +18,7 @@ case "$1" in
  *) exit 1;;
 esac
 while [ -f /var/run/hornet-clock.enabled ]; do
+ date +%s >/var/run/hornet-clock.tick
  active=$(current)
  /usr/libexec/hornet-telegram sync "$active"
  if [ "$(uci -q get adblock.global.adb_video)" = 1 ] || [ -d /var/run/hornet-video ]; then /usr/libexec/hornet-video sync "$active"; fi

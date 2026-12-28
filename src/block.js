@@ -503,7 +503,7 @@ return view.extend({
                 !id?chosen.size+' '+tr('selected')+' · '+loaded.size+' '+tr('ready'):
                 id==='tiktok'&&preference('adb_video')==='1'?
                     [loaded.has(id)?tr('Learning ready'):chosen.has(id)?tr('Learning not ready'):tr('Learning off'),
-                    runtime.video_status||tr('Waiting for video rules'),
+                    runtime.video_monitor||tr('Watcher unknown'),runtime.video_status||tr('No video status yet'),
                     /^\d+$/.test(runtime.video_hits)?runtime.video_hits+' '+tr('drops'):tr('IP rules not confirmed')].join(' · '):
                 loaded.has(id)?tr('Learning configured'):chosen.has(id)?tr('Pending or nftset unavailable'):tr('DNS only');
         }

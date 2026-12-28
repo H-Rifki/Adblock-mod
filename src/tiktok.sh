@@ -3,22 +3,39 @@
 set -eu
 umask 077
 dir=/var/run/hornet-video
+if [ "${1:-}" = status ]; then
+ for k in adb_enabled adb_video; do echo "$k=$(uci -q get adblock.global.$k || echo unset)"; done
+ if grep -Fxq tiktok /etc/adblock/hornet-block.selection 2>/dev/null; then echo "TikTok manual ON"; else echo "TikTok manual OFF"; fi
+ echo "Now $(date +%s) / Watcher $(cat /var/run/hornet-clock.tick 2>/dev/null || echo missing)"
+ echo "Last $(cat "$dir/last" 2>/dev/null || echo missing)"
+ cat "$dir/status" 2>/dev/null || echo "No video status"
+ nft list chain inet hornet_video clients
+ exit
+fi
 mkdir -p "$dir"
+# The watcher and DNS apply path may run at the same time.
+if command -v flock >/dev/null; then
+ exec 8>"$dir/lock"
+ flock 8 || exit 1
+fi
+origin=${1:-}
 clear(){
- rm -f "$dir/next" "$dir/retry" "$dir/status"
+ rm -f "$dir/last" "$dir/next" "$dir/retry" "$dir/status"
  if nft list table inet hornet_video >/dev/null 2>&1; then nft delete table inet hornet_video; fi
 }
 wanted(){
- [ -f /var/run/hornet-clock.enabled ] &&
+ { [ "$origin" = apply ] || [ -f /var/run/hornet-clock.enabled ]; } &&
+ [ "$(uci -q get adblock.global.adb_enabled)" = 1 ] &&
  [ "$(uci -q get adblock.global.adb_video)" = 1 ] &&
  { grep -Fxq tiktok /etc/adblock/hornet-block.selection 2>/dev/null ||
    printf '%s\n' "$1" | grep -Fxq tiktok; }
 }
 case "${1:-}" in
  clear) clear;exit;;
- sync) wanted "${2:-}" || { clear;exit; };;
+ apply|sync) wanted "${2:-}" || { clear;exit; };;
  *) exit 1;;
 esac
+echo "$origin $(date +%s)" >"$dir/last"
 fail(){ echo "$1" >"$dir/status"; logger -t hornet-video "$1" 2>/dev/null || :; exit 1; }
 command -v nft >/dev/null || fail "nft missing"
 command -v nslookup >/dev/null || fail "nslookup missing"
@@ -28,7 +45,7 @@ case "$next" in ''|*[!0-9]*) ;; *)
  if [ "$now" -lt "$next" ] && [ "$next" -le $((now+600)) ] && nft list chain inet hornet_video clients >/dev/null 2>&1; then exit; fi;;
 esac
 retry=$(cat "$dir/retry" 2>/dev/null || echo 0)
-if [ "$retry" -gt "$now" ] && [ "$retry" -le $((now+120)) ]; then exit 0; fi
+if [ "$origin" != apply ] && [ "$retry" -gt "$now" ] && [ "$retry" -le $((now+120)) ]; then exit 0; fi
 echo $((now+120)) >"$dir/retry"
 # Use only resolvers listed by the router. Do not substitute public DNS.
 resolvers=$(

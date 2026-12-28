@@ -1338,6 +1338,20 @@ f_log() {
 	fi
 }
 
+# Apply manual and scheduled video rules on DNS success even when the
+# background watcher has not run yet. Never treat a video error as DNS failure.
+f_video_sync() {
+	if [ "$adb_enabled" = 1 ] && [ "$adb_video" = 1 ]; then
+		if [ ! -x /usr/libexec/hornet-video ]; then
+			f_log warning "hornet-video missing or not executable"
+			return 0
+		fi
+		/usr/libexec/hornet-video apply "$HORNET_ACTIVE" || f_log warning "hornet-video apply failed, DNS retained"
+	elif [ -d /var/run/hornet-video ]; then
+		/usr/libexec/hornet-video clear || f_log warning "hornet-video cleanup failed"
+	fi
+}
+
 # main function for blocklist processing
 #
 f_main() {
@@ -1582,6 +1596,7 @@ f_main() {
 	fi
 	chown "${adb_dnsuser}" "${adb_finaldir}/${adb_dnsfile}" 2>/dev/null
 	if f_dnsup; then
+		f_video_sync
 		printf '%s\n' "$manual_ids" >"${adb_pidfile%/*}/hornet-manual"
 		f_sync_passwall2_dns
 		printf '%s\n' "$HORNET_ACTIVE" >"${adb_pidfile%/*}/hornet-active"

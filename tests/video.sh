@@ -4,6 +4,9 @@ t=$(mktemp -d)
 export t
 trap 'rm -rf "$t"' EXIT
 tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/libexec/hornet-video | sed "s|/var/run/|$t/|g;s|/etc/adblock/hornet-block.selection|$t/manual|g;s|/tmp/resolv.conf.auto|$t/legacy|g;s|/tmp/resolv.conf.d/resolv.conf.auto|$t/wan|g;s|/usr/libexec/hornet-clock|$t/current|g" >"$t/video"
+tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/bin/adblock.sh | sed -n "/^f_video_sync()/,/^}/p" | sed "s|/usr/libexec/hornet-video|$t/video|g;s|/var/run/|$t/|g" >"$t/hook"
+chmod +x "$t/video"
+tar xOf dist/*.ipk ./data.tar.gz | tar xOz ./usr/libexec/hornet-clock | sed "s|/var/run/|$t/|g;s|/usr/libexec/hornet-video|$t/video|g;s|/usr/libexec/hornet-telegram|true|g" >"$t/watch"
 cd "$t"
 export PATH="$t:$PATH"
 touch hornet-clock.enabled manual
@@ -32,6 +35,7 @@ case "$1" in
  -f) cp "$2" "$t/batch";;
 esac
 END
+sed -i "1i #!/bin/sh" current uci
 chmod +x nft nslookup current uci
 sh video sync youtube
 test ! -f queries
@@ -66,3 +70,45 @@ rm wan legacy
 if sh video sync; then exit 1; fi
 grep -q 'WAN DNS unavailable' hornet-video/status
 echo 'PASS alternate WAN DNS and missing resolver diagnosis'
+# Emulate a manual DNS reload with the watcher missing, using the packaged hook.
+rm -f hornet-clock.enabled
+echo 'nameserver 192.168.1.1' >wan
+adb_enabled=1
+adb_video=1
+HORNET_ACTIVE=''
+f_log(){ echo "$*" >&2; }
+. ./hook
+f_video_sync
+test -s batch
+grep -q '^apply ' hornet-video/last
+adb_video=0
+f_video_sync
+test ! -e batch
+adb_video=1
+: >manual
+f_video_sync
+test ! -e batch
+ACTIVE=tiktok
+export ACTIVE
+HORNET_ACTIVE=tiktok
+f_video_sync
+test -s batch
+adb_enabled=0
+f_video_sync
+test ! -e batch
+echo 'PASS DNS hook without watcher, opt-out, manual removal, schedule and disable'
+# Simulate a single procd watcher tick with no earlier helper invocation.
+touch hornet-clock.enabled
+echo tiktok >manual
+unset ACTIVE
+echo '#!/bin/sh
+exit 1' >sleep
+chmod +x sleep
+rm -rf hornet-video
+sh ./watch watch rc9
+test -s hornet-clock.tick
+grep -q '^sync ' hornet-video/last
+sh video status >report
+grep -q 'TikTok manual ON' report
+test -s batch
+echo 'PASS watcher creates video state from a clean start'

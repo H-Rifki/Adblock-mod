@@ -20,7 +20,7 @@ esac
 tmp=$(mktemp -d "$dir/work.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 # Only allow one writer. Never execute values from UCI.
-if command -v flock >/dev/null; then exec 8>"$dir/lock"; flock -w 4 8 || exit 1; fi
+if command -v flock >/dev/null; then exec 8>"$dir/lock"; flock 8 || exit 1; fi
 if [ "$1" = prepare ]; then
  requested=$(uci -q get adblock.global.adb_ipguard || :)
  awk -F '\t' -v ids="$requested" 'BEGIN{n=split(ids,a," ");for(i=1;i<=n;i++)keep[a[i]]=1}
