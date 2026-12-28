@@ -368,3 +368,12 @@
 .hab .hab-clock h3:not(:first-child){margin-top:18px;padding-top:14px;border-top:1px solid var(--hab-line)}
 .hab .hab-clock>small{display:block;margin:10px 0;line-height:1.5;overflow-wrap:anywhere}
 .hab .hab-clock>select{max-width:100%;text-overflow:ellipsis}
+
+.hab .hab-mode{padding:12px;margin:10px 0;background:var(--wash);border:1px solid var(--hab-line);border-radius:13px}
+.hab .hab-mode[hidden],.hab .hab-mode [hidden]{display:none!important}
+.hab .hab-mode>small{float:right;color:var(--cool);max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hab .hab-mode select,.hab .hab-dns-mode{margin:9px 0;width:100%;box-sizing:border-box;clear:both}
+.hab .hab-dns-mode{border:1px solid var(--hab-line);border-radius:10px;padding:10px;font-size:14px;font-weight:600}
+.hab .hab-mode-state{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;font-size:12px;color:var(--muted)}
+.hab .hab-mode-state small{flex-basis:100%}
+.hab .hab-mode-state b[data-active=true]{color:var(--ok)}

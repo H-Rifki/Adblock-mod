@@ -67,6 +67,7 @@ function workspace(services,state,loaded){
  function schedule(){
   const choices=state.services.filter(s=>/^[a-z0-9_-]+$/.test(s.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const service=E('select',{'aria-label':tr('Service')},choices.map(s=>E('option',{value:s.id},s.name)));
+  service.prepend(E('option',{value:''},tr('Select an app or website')));service.value='';
   const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>{
    const b=choice(tr(label),()=>{
     b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));
@@ -80,7 +81,7 @@ function workspace(services,state,loaded){
   const rules=L.toArray(uci.get('adblock','global','adb_schedule')).slice();
   const list=E('div'),note=E('p',{role:'status'});
   const full=E('input',{type:'checkbox',class:'hab-switch','aria-label':tr('24 Hours')});
-  const mode=E('select',{'aria-label':tr('Telegram blocking')},[
+  const mode=E('select',{'aria-label':tr('Blocking Mode')},[
    E('option',{value:'standard'},'Standard · DNS'),
    E('option',{value:'enhanced'},'Enhanced · DNS + IPv4 / IPv6'),
    E('option',{value:'strict'},'Strict · Enhanced + conntrack')
@@ -88,19 +89,44 @@ function workspace(services,state,loaded){
   let configured=uci.get('adblock','global','adb_telegram');
   mode.value=['standard','enhanced','strict'].includes(configured)?configured:'enhanced';
   configured=mode.value;
-  const live=E('small',{role:'status'});
-  function showStatus(s){
-   const labels={inactive:'Inactive',standard:'DNS only',enhanced:'IPv4 + IPv6 active',strict:'IPv4 + IPv6 active · session cleanup requested',limited:'IPv4 + IPv6 active · conntrack unavailable',unavailable:'nft unavailable',failed:'Rule installation failed',cleanup_failed:'Rule removal failed',missing:'Rules missing'};
-   live.textContent='Telegram · '+tr('Firewall')+' · '+tr(labels[s.telegram_firewall]||'Unavailable')+
-    ' / '+tr('DNS schedule')+' · '+tr(s.telegram_dns||'unknown');
+  const live=E('div',{class:'hab-mode-state',role:'status'});
+  const app=E('small'),basic=E('div',{class:'hab-dns-mode'},'Standard · DNS');
+  const section=E('div',{class:'hab-mode'},[E('strong',{},tr('Blocking Mode')),app,mode,basic,live]);
+  const manual=id=>state.services.some(x=>x.id===id&&x.enabled);
+  const scheduled=id=>rules.some(x=>x.startsWith(id+':'));
+  const firewall={inactive:'Firewall inactive',standard:'DNS only',enhanced:'IPv4 + IPv6 active',
+   strict:'IP rules active · cleanup requested',limited:'IP rules active · conntrack unavailable',
+   unavailable:'nft unavailable',failed:'Rule installation failed',cleanup_failed:'Rule removal failed',missing:'Rules missing'};
+  let snapshot=state,reading=false;
+  function updateMode(){
+   const id=service.value;
+   section.hidden=!id;
+   add.disabled=!id||busy||!L.hasViewPermission();
+   if(!id)return;
+   const tg=id==='telegram';
+   mode.hidden=!tg;basic.hidden=tg;
+   app.textContent=choices.find(x=>x.id===id)?.name||'';
+   const running=snapshot?.filter_status==='enabled';
+   const applied=running&&(snapshot?.applied_schedule||'').split(/\s+/).includes(id);
+   const source=manual(id)?'Manual block':scheduled(id)?'Schedule':'No rule';
+   const fw=snapshot?.telegram_firewall;
+   const active=tg&&['enhanced','strict','limited'].includes(fw);
+   const info=tg?(firewall[fw]||'Status unavailable'):'DNS only';
+   live.replaceChildren(E('span',{},tr(source)),E('b',{'data-active':String(active)},tr(info)));
+   if(!snapshot||snapshot.adblock_enabled===false||scheduled(id)||applied)
+    live.append(E('small',{},tr(!snapshot?'Status unavailable':snapshot.adblock_enabled===false?'Adblock off':
+     applied?'DNS schedule applied':running?'DNS schedule inactive':'DNS status pending')));
   }
-  showStatus(state);
-  const refresh=design.button(tr('Refresh status'),async()=>{
-   refresh.disabled=true;
-   try{showStatus(await getState())}catch(e){live.textContent=e.message}finally{refresh.disabled=false}
-  });
+  service.onchange=()=>{updateMode();refresh()};
+  async function refresh(){
+   if(reading||document.hidden||!section.isConnected||section.hidden)return;
+   reading=true;
+   try{snapshot=await getState()}catch(e){snapshot=null}
+   finally{reading=false;updateMode()}
+  }
+  const timer=setInterval(()=>section.isConnected?refresh():clearInterval(timer),10000);
   mode.onchange=()=>{dirty=true;note.textContent=tr('Unsaved changes');draw()};
-  full.onchange=()=>{start.disabled=end.disabled=full.checked||add.disabled};
+  full.onchange=()=>{start.disabled=end.disabled=full.checked||full.disabled};
   const valid=r=>{
    const [id,d,a,b]=r.split(':');
    return /^[a-z0-9_-]+:[0-6]{1,7}:\d{1,4}:\d{1,4}$/.test(r)&&choices.some(s=>s.id===id)&&+a<1440&&(+b<1440||(+a===0&&+b===1440))&&+a!==+b;
@@ -120,20 +146,27 @@ function workspace(services,state,loaded){
     if(mode.value!==configured)uci.set('adblock','global','adb_telegram',mode.value);
     await uci.save();await design.applyChanges(ui);dirty=false;
     configured=mode.value;
-    if(uci.get('adblock','global','adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
-    note.textContent=tr('Saved');refresh.click();
+    if(uci.get('adblock','global','adb_enabled')==='1'){
+     try{await fs.exec_direct('/etc/init.d/adblock',['reload'])}
+     catch(e){note.textContent=tr('Settings saved. Reload failed. Use Reload in Overview.');return}
+    }
+    note.textContent=tr('Saved');await refresh();
    }catch(e){note.textContent=e.message}finally{busy=false;counts();draw()}
   },true);
   function draw(){
    add.disabled=busy||!L.hasViewPermission();save.disabled=add.disabled||!dirty;
    for(const control of [service,mode,full,...days])control.disabled=add.disabled;
-   full.onchange();
+   full.onchange();updateMode();
    list.replaceChildren(...rules.map((r,i)=>{
     const [id,d,a,b]=r.split(':');
-    const remove=design.button(tr('Remove'),()=>{rules.splice(i,1);dirty=true;note.textContent=tr('Unsaved changes');draw()});
-    remove.disabled=add.disabled;
+    const remove=design.button(tr('Remove'),()=>{
+     rules.splice(i,1);
+     if(!scheduled(id)&&!manual(id)&&service.value===id)service.value='';
+     dirty=true;note.textContent=tr('Unsaved changes');draw();
+    });
+    remove.disabled=busy||!L.hasViewPermission();
     const label=valid(r)?[
-     E('strong',{},choices.find(s=>s.id===id).name),
+     E('strong',{},choices.find(s=>s.id===id).name+' · '+(id==='telegram'?mode.value:'DNS')),
      E('small',{},[...d].map(n=>days[n].textContent).join(' ')),
      E('small',{},+b===1440?tr('24 Hours'):time(a)+' – '+time(b)+(+a>+b?' (+1)':''))
     ]:r;
@@ -141,12 +174,10 @@ function workspace(services,state,loaded){
    }));
   }
   panel.append(E('section',{class:'hab-box hab-clock'},[E('h3',{},tr('Scheduled blocking')),
-   E('p',{},tr('Router time. Manual blocks stay active outside schedules.')),service,E('div',{class:'hab-days'},days),
+   E('p',{},tr('Router time · Manual blocks stay active outside schedules.')),service,section,E('div',{class:'hab-days'},days),
    E('label',{class:'hab-row'},[tr('24 Hours'),full]),
    E('div',{class:'hab-quick'},[E('label',{},[tr('Start'),start]),E('label',{},[tr('End'),end])]),add,list,
-   E('h3',{},tr('Telegram blocking')),mode,
-   E('small',{},tr('Manual and scheduled Telegram blocks apply to all routed devices. Strict attempts to clear existing Telegram connections. Other services use DNS only.')),
-   live,refresh,note,save]));
+   note,save]));
   draw();
  }
  function editor(index){
@@ -278,7 +309,7 @@ function workspace(services,state,loaded){
   let original=names(base[index]);
   search.oninput=()=>{page=0;draw()};
   area.oninput=()=>{draw();note(tr('Unsaved changes'))};
-  box.append(E('h3',{},[labels[index+1],total]),E('p',{},tr(allow?'Allow domains through Adblock.':'Block domains using DNS.')),search,form,status,rows,area,pick,
+  box.append(E('h3',{},[labels[index+1],total]),E('p',{},tr(allow?'Allow domains through Adblock.':'Blocking Mode · Standard DNS')),search,form,status,rows,area,pick,
    E('div',{class:'hab-filetools'},[imp,exp,edit]),save);
   help.append(E('h3',{},tr('Rule priority')),E('strong',{},tr('Allowlist takes priority')),E('p',{},tr('Use one domain per line. Save changes to apply.')));
   panel.append(summary,box,help);

@@ -67,7 +67,8 @@ get_state() {
 	json_init
 	if [ -x /usr/libexec/hornet-telegram ]; then
 		json_add_string telegram_firewall "$(/usr/libexec/hornet-telegram status)"
-		json_add_string telegram_dns "$(grep -qx telegram /var/run/hornet-active 2>/dev/null && echo scheduled || echo idle)"
+		json_add_string filter_status "$(jsonfilter -i /var/run/adb_runtime.json -e '@.adblock_status' 2>/dev/null)"
+		json_add_string applied_schedule "$(cat /var/run/hornet-active 2>/dev/null)"
 	fi
 	json_add_boolean adblock_enabled "$([ "$(uci -q get adblock.global.adb_enabled)" = 1 ] && echo 1 || echo 0)"
 	case "$selected" in

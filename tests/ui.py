@@ -69,6 +69,17 @@ with sync_playwright() as p:
       window.fs={read_direct:async f=>data[+f.endsWith('blocklist')],write:async(f,s)=>{data[+f.endsWith('blocklist')]=s},exec_direct:async()=>{window.reloaded=true}};
       window.rpc.declare=()=>async()=>({services:[{id:'youtube',name:'YouTube',category:'stream'}]});
     }""")
+    # Read the catalog from the package we are about to ship.
+    import tarfile
+    with tarfile.open(next(Path('dist').glob('*.ipk'))) as ipk:
+        with tarfile.open(fileobj=ipk.extractfile('./data.tar.gz')) as files:
+            catalog=[dict(zip(['id','category','name'],line.split(chr(9))[:3])) for line in files.extractfile('./usr/share/hornet-adblock/services.tsv').read().decode().splitlines()]
+    assert len(catalog)==145
+    page.evaluate('c=>window.catalog=c',catalog)
+    page.evaluate("""()=>{
+      window.rpc.declare=()=>async()=>({services:catalog,adblock_enabled:true,filter_status:'enabled',
+         applied_schedule:'tiktok',telegram_firewall:'inactive'});
+    }""")
     page.evaluate('() => { window.block=(function(){'+Path('src/block.js').read_text()+'})(); }')
     page.evaluate('async()=>document.body.replaceChildren(block.render(await block.load()))')
     tabs=page.locator('.hab-tabs button')
@@ -131,6 +142,25 @@ with sync_playwright() as p:
     for i in [0,1,2,3]:
         tabs.nth(i).click()
         check_group(tabs,{i})
+    service=page.locator('select[aria-label=Service]')
+    section=page.locator('.hab-mode')
+    assert section.is_hidden()
+    assert page.get_by_text('Add schedule',exact=True).is_disabled()
+    page.evaluate('''()=>{
+      const sel=document.querySelector('select[aria-label=Service]');
+      for(const s of catalog){
+        sel.value=s.id;sel.dispatchEvent(new Event('change'));
+        const box=document.querySelector('.hab-mode');
+        if(box.hidden||box.querySelector('small').textContent!==s.name||
+            box.querySelector('select').hidden!==(s.id!=='telegram')||
+            box.querySelector('.hab-dns-mode').hidden!==(s.id==='telegram'))throw Error(s.id);
+      }
+    }''')
+    service.select_option('tiktok')
+    assert 'DNS schedule applied' in section.inner_text()
+    service.select_option('youtube')
+    assert 'Telegram' not in section.inner_text()
+    print('All 145 catalog selections passed')
     days=page.locator('.hab-days button')
     picked=set(range(5))
     check_group(days,picked)
@@ -166,6 +196,8 @@ with sync_playwright() as p:
       window.uci={...uci,get:(p,s,k)=>k==='adb_schedule'?savedRules:'0',save:async()=>{},set:(p,s,k,v)=>{savedRules=v.slice()}};
       window.ui={changes:{apply:()=>document.dispatchEvent(new Event('uci-applied'))}};
     }''')
+    assert section.is_hidden()
+    service.select_option('youtube')
     for toggles,wanted in [([2,4,5],{0,1,3,5}),([0,1,2,3,4,5,6],{2,4,6})]:
         for i in toggles:
             days.nth(i).click()
@@ -179,11 +211,15 @@ with sync_playwright() as p:
     page.get_by_text('Schedules',exact=True).click()
     assert 'Sun Mon Wed Fri' in page.locator('.hab-schedule-rule').first.inner_text()
     assert 'Tue Thu Sat' in page.locator('.hab-schedule-rule').last.inner_text()
+    assert section.is_hidden()
+    assert page.locator('.hab-schedule-rule button').first.is_enabled()
+    service.select_option('youtube')
     page.get_by_label('24 Hours').check()
     assert page.get_by_label('Start',exact=True).is_disabled()
     page.get_by_text('Add schedule',exact=True).click()
     assert '24 Hours' in page.locator('.hab-schedule-rule').last.inner_text()
-    level=page.locator('select[aria-label="Telegram blocking"]')
+    service.select_option('telegram')
+    level=page.locator('select[aria-label="Blocking Mode"]')
     assert level.input_value()=='enhanced'
     level.select_option('strict')
     page.evaluate("uci.set=(p,s,k,v)=>{if(k==='adb_schedule')savedRules=v.slice();else window.savedMode=v}")
@@ -191,6 +227,17 @@ with sync_playwright() as p:
     page.locator('.hab-clock').get_by_text('Save changes',exact=True).click()
     page.wait_for_function("window.savedMode==='strict'")
     assert page.evaluate("savedRules[2]")=='youtube:01234:0:1440'
+    page.get_by_text('Add schedule',exact=True).click()
+    assert 'Schedule' in section.inner_text()
+    page.locator('.hab-schedule-rule button').last.click()
+    assert service.input_value()=='' and section.is_hidden()
+    page.evaluate("catalog.find(s=>s.id==='telegram').enabled=true")
+    service.select_option('telegram')
+    page.get_by_text('Add schedule',exact=True).click()
+    page.locator('.hab-schedule-rule button').last.click()
+    assert section.is_visible() and 'Manual block' in section.inner_text()
+    service.select_option('4chan')
+    assert 'Telegram' not in section.inner_text() and level.is_hidden()
     sheet.evaluate('el=>el.remove()')
     print('Saved day selection round trip OK')
     page.evaluate('() => { window.checker=(function(){'+Path('src/checker.js').read_text()+'})();document.body.replaceChildren(checker.render()) }')
