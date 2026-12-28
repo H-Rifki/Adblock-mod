@@ -35,11 +35,15 @@ const bytes=s=>new TextEncoder().encode(s).length;
 const key=line=>line.trim().split(/\s+/)[0].toLowerCase().replace(/\.$/,'');
 const names=text=>new Set(text.split('\n').map(key).filter(d=>d&&!d.startsWith('#')));
 
+// Hornet's generic .btn skin overrides aria-pressed colors.
+function choice(label,click){
+ return E('button',{type:'button',class:'hab-btn hab-choice',click},label);
+}
 function workspace(services,state,loaded){
  const labels=['Services','Allowlist','Blocklist','Schedules'].map(tr);
  const tabs=E('div',{class:'hab-tabs',role:'group','aria-label':tr('Blocked Services')});
  const panel=E('div',{class:'hab-domains'});
- const buttons=labels.map((label,i)=>design.button(label,()=>open(i)));
+ const buttons=labels.map((label,i)=>choice(label,()=>open(i)));
  tabs.append(...buttons);
  let active=0,busy=false,dirty=false;
  let base=loaded;
@@ -64,7 +68,10 @@ function workspace(services,state,loaded){
   const choices=state.services.filter(s=>/^[a-z0-9_-]+$/.test(s.id)).sort((a,b)=>a.name.localeCompare(b.name));
   const service=E('select',{'aria-label':tr('Service')},choices.map(s=>E('option',{value:s.id},s.name)));
   const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>{
-   const b=design.button(tr(label),()=>b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true')));
+   const b=choice(tr(label),()=>{
+    b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));
+    note.textContent=dirty?tr('Unsaved changes'):'';
+   });
    b.setAttribute('aria-pressed',String(i<5));return b;
   });
   const [start,end]=['22:00','07:00'].map((value,i)=>E('input',{type:'time',value,'aria-label':tr(i?'End':'Start')}));
@@ -80,7 +87,7 @@ function workspace(services,state,loaded){
    const d=days.map((b,i)=>b.getAttribute('aria-pressed')==='true'?i:'').join('');
    const r=[service.value,d,minutes(start.value),minutes(end.value)].join(':');
    if(!valid(r)||rules.includes(r)){note.textContent=tr('Choose days and different times. Avoid duplicates.');return}
-   rules.push(r);dirty=true;draw();
+   rules.push(r);dirty=true;note.textContent=tr('Unsaved changes');draw();
   });
   const save=design.button(tr('Save changes'),async()=>{
    if(!rules.every(valid)||!confirm(tr('Save all pending settings and reload?')))return;
@@ -95,12 +102,17 @@ function workspace(services,state,loaded){
   },true);
   function draw(){
    add.disabled=busy||!L.hasViewPermission();save.disabled=add.disabled||!dirty;
+   for(const control of [service,start,end,...days])control.disabled=add.disabled;
    list.replaceChildren(...rules.map((r,i)=>{
     const [id,d,a,b]=r.split(':');
-    const remove=design.button(tr('Remove'),()=>{rules.splice(i,1);dirty=true;draw()});
+    const remove=design.button(tr('Remove'),()=>{rules.splice(i,1);dirty=true;note.textContent=tr('Unsaved changes');draw()});
     remove.disabled=add.disabled;
-    const label=valid(r)?choices.find(s=>s.id===id).name+' · '+[...d].map(n=>days[n].textContent).join(' ')+' · '+time(a)+' – '+time(b)+(+a>+b?' (+1)':''):r;
-    return E('div',{class:'hab-row'},[E('span',{},label),remove]);
+    const label=valid(r)?[
+     E('strong',{},choices.find(s=>s.id===id).name),
+     E('small',{},[...d].map(n=>days[n].textContent).join(' ')),
+     E('small',{},time(a)+' – '+time(b)+(+a>+b?' (+1)':''))
+    ]:r;
+    return E('div',{class:'hab-row hab-schedule-rule'},[E('span',{},label),remove]);
    }));
   }
   panel.append(E('section',{class:'hab-box hab-clock'},[E('h3',{},tr('Scheduled blocking')),

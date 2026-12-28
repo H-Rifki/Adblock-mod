@@ -111,11 +111,76 @@ with sync_playwright() as p:
     assert page.evaluate('data[0]')=='good.test\nnew.test\n'
     print('Tabs, priority, import/export, removal, stale edits OK')
     page.evaluate('async()=>document.body.replaceChildren(block.render(await block.load()))')
-    page.get_by_text('Schedules',exact=True).click()
+    # Exercise selection after focus leaves the button, including Hornet's generic skin.
+    import os
+    page.evaluate("document.body.id='maincontent'")
+    theme=os.getenv('HORNET_CSS')
+    sheet=page.add_style_tag(content=Path(theme).read_text() if theme else
+        '#maincontent .btn:not(.hab-primary){background:#303641;color:white;border:1px solid gray}')
+    tabs=page.locator('.hab-tabs button')
+    def check_group(group, selected):
+        page.evaluate("document.activeElement.blur()")
+        actual=group.evaluate_all("""buttons=>buttons.map(b=>{
+          const css=getComputedStyle(b);
+          return [b.getAttribute('aria-pressed'),css.backgroundColor,css.color,
+            b.scrollWidth<=b.clientWidth+1];
+        })""")
+        for i,state in enumerate(actual):
+            expected=['true','rgb(255, 186, 56)','rgb(33, 22, 5)',True] if i in selected else ['false','rgb(48, 54, 65)','rgb(245, 247, 250)',True]
+            assert state==expected,(i,state,expected)
+    for i in [0,1,2,3]:
+        tabs.nth(i).click()
+        check_group(tabs,{i})
+    days=page.locator('.hab-days button')
+    picked=set(range(5))
+    check_group(days,picked)
+    for i in [1,3,4,5,0,2,5,1,3,4,0,2]:
+        days.nth(i).click()
+        picked.symmetric_difference_update({i})
+        check_group(days,picked)
+        assert days.nth(i).evaluate("el=>getComputedStyle(el,'::before').content.includes('✓')")==(i in picked)
+    assert picked==set(range(5))
+
     page.get_by_text('Add schedule',exact=True).click()
     assert '22:00 – 07:00 (+1)' in page.locator('.hab-clock').inner_text()
+    assert 'Sun Mon Tue Wed Thu' in page.locator('.hab-schedule-rule').inner_text()
+    for mode in ['false','true']:
+        page.evaluate('v=>document.documentElement.dataset.darkmode=v',mode)
+        for width in [320,349,360,390,412,1280]:
+            page.set_viewport_size({'width':width,'height':900})
+            check_group(tabs,{3})
+            check_group(days,picked)
+            assert page.locator('.hab-schedule-rule button').evaluate("""b=>{
+              const r=document.createRange();r.selectNodeContents(b);
+              return r.getClientRects().length===1&&b.getBoundingClientRect().right<=innerWidth;
+            }""")
+            assert page.evaluate("document.body.scrollWidth<=innerWidth")
+            if theme and width==349 and mode=='true':
+                page.screenshot(path='/tmp/hornet-rc2.png')
+    print('Selection colors, day checks, mobile Remove and light/dark layouts OK')
+
     page.get_by_text('Remove',exact=True).click()
     assert '22:00 – 07:00' not in page.locator('.hab-clock').inner_text()
+    page.evaluate('''()=>{
+      window.savedRules=[];
+      window.uci={...uci,get:(p,s,k)=>k==='adb_schedule'?savedRules:'0',save:async()=>{},set:(p,s,k,v)=>{savedRules=v.slice()}};
+      window.ui={changes:{apply:()=>document.dispatchEvent(new Event('uci-applied'))}};
+    }''')
+    for toggles,wanted in [([2,4,5],{0,1,3,5}),([0,1,2,3,4,5,6],{2,4,6})]:
+        for i in toggles:
+            days.nth(i).click()
+        check_group(days,wanted)
+        page.get_by_text('Add schedule',exact=True).click()
+    page.once('dialog',lambda d:d.accept())
+    page.locator('.hab-clock').get_by_text('Save changes',exact=True).click()
+    page.wait_for_function("savedRules.length===2")
+    assert page.evaluate('savedRules')==['youtube:0135:1320:420','youtube:246:1320:420']
+    page.evaluate('async()=>document.body.replaceChildren(block.render(await block.load()))')
+    page.get_by_text('Schedules',exact=True).click()
+    assert 'Sun Mon Wed Fri' in page.locator('.hab-schedule-rule').first.inner_text()
+    assert 'Tue Thu Sat' in page.locator('.hab-schedule-rule').last.inner_text()
+    sheet.evaluate('el=>el.remove()')
+    print('Saved day selection round trip OK')
     page.evaluate('() => { window.checker=(function(){'+Path('src/checker.js').read_text()+'})();document.body.replaceChildren(checker.render()) }')
     page.evaluate('''()=>{fs.read_direct=async f=>f.endsWith('.json')?JSON.stringify({adblock_status:'enabled'}):'good.test';
        fs.exec_direct=async()=> 'in active blocklist\\n  - no match\\nin backups\\n  + good.test'}''')

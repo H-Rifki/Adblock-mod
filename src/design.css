@@ -214,7 +214,7 @@
 .hab .hab-tabs .hab-btn{--t:var(--warn);padding:7px 2px;min-height:44px;background:none;color:var(--muted);border:1px solid transparent;overflow-wrap:anywhere}
 .hab .hab-tabs button:nth-child(2),.hab .hab-editor[data-kind=allow]{--t:var(--ok)}
 .hab .hab-tabs button:nth-child(3),.hab .hab-editor[data-kind=block]{--t:var(--bad)}
-.hab .hab-tabs .hab-btn[aria-pressed=true]{border-color:var(--t);color:var(--t);background:color-mix(in srgb,var(--t) 10%,transparent)}
+
 .hab .hab-tabs span,.hab .hab-editor h3 small{display:inline-block;margin-left:5px;border-radius:14px;padding:2px 6px;background:var(--wash);font-size:12px;color:var(--t)}
 .hab .hab-domains,.hab .hab-editor{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);align-items:start}
 .hab .hab-editor{grid-row:1;gap:10px}
@@ -293,7 +293,7 @@
 .hab .hab-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}
 .hab .hab-clock{grid-column:1/-1}
 .hab .hab-clock input,.hab .hab-clock select{display:block;width:100%;min-width:0}
-.hab .hab-days button[aria-pressed=true]{color:var(--ok);border-color:currentColor}
+
 .hab #status[data-phase=running]{color:var(--cool)}
 .hab #status[data-phase=enabled][data-health=cached]{color:var(--warn)}
 .hab #status[data-phase=enabled][data-health=failed]{color:var(--bad)}
@@ -331,3 +331,35 @@
 @keyframes habSpin{to{transform:rotate(360deg)}}
 @keyframes habSlide{from{left:0}to{left:76%}}
 @media(max-width:370px){.hab .hab-toolbar{gap:4px}.hab .hab-toolbar button.hab-btn{width:38px;height:40px}.hab #status svg{width:17px;height:17px}}
+
+/* Persistent selection, independent of focus and LuCI's standard button skin. */
+.hab :is(.hab-tabs,.hab-days) button.hab-choice[aria-pressed]{
+ box-sizing:border-box;appearance:none;min-width:0;width:100%;min-height:44px;
+ margin:0;padding:6px 1px;line-height:1.25;font-weight:600;font-family:inherit;
+ color:#f5f7fa!important;background:#303641!important;border:1px solid #515966!important;
+ text-shadow:none!important;box-shadow:none!important;transition:none!important;
+}
+.hab :is(.hab-tabs,.hab-days) button.hab-choice[aria-pressed=true]{
+ --t:#211605;color:#211605!important;background:#ffba38!important;border-color:#ffcd68!important;
+}
+.hab .hab-tabs button.hab-choice span{background:#151922;color:#fff;font-size:11px}
+.hab .hab-tabs button.hab-choice[aria-pressed=true] span{background:#ffe1a6;color:#211605}
+.hab .hab-tabs button.hab-choice[aria-pressed=true]:before{color:#211605}
+.hab .hab-clock .hab-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.hab .hab-days button.hab-choice[aria-pressed]{font-size:12px;min-height:48px;white-space:nowrap}
+.hab .hab-days button.hab-choice:before{content:'';display:block;box-sizing:border-box;width:12px;height:12px;margin:0 auto 4px;border-radius:50%;border:1px solid #aab3c2}
+.hab .hab-days button.hab-choice[aria-pressed=true]:before{content:'✓';font:bold 14px/12px sans-serif;border:0;color:#211605}
+.hab .hab-days button.hab-choice:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+.hab .hab-clock .hab-schedule-rule{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:9px;align-items:center}
+.hab .hab-clock .hab-schedule-rule>span{overflow-wrap:anywhere;min-width:0}
+.hab .hab-clock .hab-schedule-rule button.hab-btn{width:auto;min-width:max-content;white-space:nowrap!important;word-break:normal;overflow-wrap:normal;padding:8px 10px}
+.hab .hab-clock button.hab-choice:disabled,.hab .hab-tabs button.hab-choice:disabled{background:#484e58!important;color:#ccd1d8!important;opacity:.65}
+@container(max-width:370px){
+ .hab .hab-tabs button.hab-choice{font-size:12px}
+ .hab .hab-tabs button.hab-choice span{display:block;margin:3px auto 0;width:fit-content}
+ .hab .hab-clock .hab-days{gap:3px}
+ .hab .hab-clock .hab-days button.hab-choice{font-size:11px}
+}
+.hab .hab-clock .hab-schedule-rule{margin:8px 0;padding:10px 0}
+.hab .hab-clock .hab-schedule-rule small{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
+.hab .hab-clock p[role=status]:not(:empty){margin:10px 0;color:var(--warn)}
