@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.5.4 — Inline profile selector (test build)
+
+- Replace the Overview profile card with a dropdown beside the protection status.
+- Mark the selected preset and display its configured entry count. Keep custom profile selections, confirm Strict and preserve the OFF state.
+- Test selection, cancellation, Escape and layout at 320, 390 and 1360 pixels with simulated LuCI data.
+
 ## v4.5.3 — Compact Overview (test build)
 
 - Remove the Blocked Services shortcut from Protection profile and remove DNS statistics, Activity log and Controls from Overview.

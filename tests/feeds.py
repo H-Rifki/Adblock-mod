@@ -83,9 +83,12 @@ with sync_playwright() as p:
     assert not page.locator('.hab-chart').count()
     for label in ['Blocked Services ›','DNS statistics','DNS Report','Activity log','Controls','Suspend','Settings ›']:
         assert not page.get_by_text(label,exact=True).count(),label
-    for label in ['Protection profile','Advanced information','Appearance','Feed health','Auto recovery']:
+    for label in ['Advanced information','Appearance','Feed health','Auto recovery']:
         assert page.get_by_text(label,exact=True).is_visible(),label
-    assert page.locator('.hab-options button').count()==3
+    picker=page.locator('.hab-picker')
+    menu=page.locator('.hab-pop')
+    assert picker.inner_text()=='Balanced' and not menu.is_visible()
+    assert not page.locator('.hab-options').count()
     assert page.locator('.hab-badge').all_inner_texts()==['Updated','Restored','Failed']
     assert page.locator('.hab-feed-tile strong').inner_text()=='2 / 3'
     assert page.locator('.hab-metric').first.inner_text().find('405,482')>=0
@@ -93,6 +96,26 @@ with sync_playwright() as p:
         page.set_viewport_size({'width':width,'height':870})
         assert page.evaluate("document.body.scrollWidth<=innerWidth")
         page.screenshot(path='/tmp/overview'+str(width)+'.png')
+        picker.click()
+        assert menu.is_visible()
+        assert menu.evaluate('el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&el.contains(document.elementFromPoint(r.left+25,r.bottom-32))}')
+        assert all(x in menu.inner_text() for x in ['463','499','45,923'])
+        page.screenshot(path='/tmp/picker'+str(width)+'.png')
+        page.keyboard.press('Escape')
+        assert not menu.is_visible()
+    def choose(key):
+        picker.click()
+        menu.locator('[data-key='+key+']').click()
+    choose('basic')
+    assert picker.inner_text()=='Basic' and page.evaluate('last')==['profile:basic:1000',True]
+    page.once('dialog',lambda d:d.dismiss())
+    choose('strict')
+    assert picker.inner_text()=='Basic' and page.evaluate('last')==['profile:basic:1000',True]
+    page.once('dialog',lambda d:d.accept())
+    choose('strict')
+    assert picker.inner_text()=='Strict' and page.evaluate('last')==['profile:strict:1111',True]
+    choose('balanced')
+    assert picker.inner_text()=='Balanced' and page.evaluate('last')==['profile:balanced:1110',True]
     page.get_by_text('Backup now',exact=True).click()
     assert page.get_by_text('Backup · 3 OK · 0 Failed',exact=True).is_visible()
     page.once('dialog',lambda d:d.accept())
@@ -109,6 +132,8 @@ with sync_playwright() as p:
     assert not switch.is_checked() and page.evaluate('last')==[':power',False]
     page.evaluate("async()=>{run.adblock_status='disabled';await tick()}")
     assert tile.locator('strong').inner_text()=='—'
+    choose('basic')
+    assert not switch.is_checked() and picker.inner_text()=='Basic'
     switch.click()
     assert page.evaluate('last')==[':power',True]
     page.evaluate("async()=>{run.adblock_status='enabled';await tick()}")

@@ -85,33 +85,76 @@ async function readDashboard(){
  }catch(e){backupSize.textContent=tr('Unavailable');backupAt.textContent='';recover.disabled=true}finally{reading=false}
 }
 const profileState=result[4]||{};
-const profileButtons=[],currentProfile=E('small'),profileLabel=E('span',{class:'hab-profile-tag'});
+const profileButtons=[],currentProfile=E('small',{role:'status',class:'hab-profile-note'});
+const profileLabel=E('button',{type:'button',class:'btn hab-btn hab-picker','aria-expanded':'false','aria-controls':'hab-profiles'});
+const popup=E('div',{id:'hab-profiles',class:'hab-pop',role:'group','aria-label':tr('Protection profile')},[
+ E('div',{class:'hab-pop-head'},[E('strong',{},tr('Protection profile')),E('small',{},tr('Entries'))])
+]);
+popup.hidden=true;
+const profileRow=row(status,profileLabel);
+profileRow.classList.add('hab-profile-row');
+profileRow.append(popup);
 let profileBusy=false;
+function closePicker(focus=false){
+ popup.hidden=true;
+ profileLabel.setAttribute('aria-expanded','false');
+ document.removeEventListener('pointerdown',outside,true);
+ document.removeEventListener('focusin',outside,true);
+ if(focus)profileLabel.focus({preventScroll:true});
+}
+function outside(ev){
+ if(!popup.contains(ev.target)&&!profileLabel.contains(ev.target))closePicker();
+}
+function openPicker(){
+ popup.hidden=false;
+ profileLabel.setAttribute('aria-expanded','true');
+ document.addEventListener('pointerdown',outside,true);
+ document.addEventListener('focusin',outside,true);
+ (profileButtons.find(b=>b.getAttribute('aria-pressed')==='true')||profileButtons[0]).focus({preventScroll:true});
+}
+profileLabel.onclick=()=>popup.hidden?openPicker():closePicker();
+profileRow.onkeydown=ev=>{
+ if(ev.key==='Escape'&&!popup.hidden){ev.preventDefault();closePicker(true)}
+ if(['ArrowUp','ArrowDown'].includes(ev.key)){
+  ev.preventDefault();
+  if(popup.hidden)return openPicker();
+  const index=profileButtons.indexOf(document.activeElement);
+  profileButtons[(index+(ev.key==='ArrowDown'?1:2))%3].focus();
+ }
+};
 function profileDisplay(){
- const level=profileState.level;
- profileLabel.textContent=level?(profileState.ads_enabled?level:tr('Disabled')):'—';
+ const active=profileButtons.find(b=>b.dataset.key===profileState.level);
+ const label=profileBusy?tr('Saving…'):!active?'—':profileState.ads_enabled?active.dataset.title:tr('Disabled');
+ profileLabel.textContent=label;
+ profileLabel.setAttribute('aria-label',tr('Protection profile')+' · '+label);
+ profileLabel.disabled=!active||!writable||profileBusy;
  for(const b of profileButtons){
-  b.setAttribute('aria-pressed',String(profileState.ads_enabled&&b.dataset.key===level));
-  b.disabled=!level||!writable||profileBusy
+  b.setAttribute('aria-pressed',String(!!profileState.ads_enabled&&b===active));
+  b.disabled=profileLabel.disabled;
  }
 }
-for(const [k,mask] of [['basic','1000'],['balanced','1110'],['strict','1111']]){
- const b=design.button(k,async()=>{
-  if(!writable||profileBusy||!profileState.level)return;
+for(const [name,mask,desc] of [['Basic','1000','Common ads'],['Balanced','1110','Ads & trackers'],['Strict','1111','All ad groups']]){
+ const k=name.toLowerCase(),bits=profileState[k]||mask;
+ const b=design.button('',async()=>{
+  closePicker(true);
+  if(!writable||profileBusy||!profileState.level||switching||pendingUntil)return;
+  if(profileState.ads_enabled&&profileState.level===k)return;
   if(powered&&!profileState.ads_enabled&&!confirm(tr('Enable ad blocking?')))return;
   if(k==='strict'&&!confirm(tr('All bundled ad domains. Some sites or apps may stop working.')))return;
-  profileBusy=true;profileDisplay();
+  profileBusy=true;profileDisplay();power.disabled=true;currentProfile.textContent='';
   try{
-   const reply=await setProfile('profile:'+k+':'+(profileState[k]||mask),true);
-   if(!reply.saved)throw Error(reply.error||tr('Failed'));
+   const reply=await setProfile('profile:'+k+':'+bits,true);
+   if(!reply.saved)throw Error(reply.error==='busy'?tr('Adblock is busy.'):tr('Failed'));
    profileState.level=k;profileState.ads_enabled=true;
-   currentProfile.textContent=tr(powered?'Saved. Adblock was asked to reload DNS filtering.':'Saved. Enable Adblock in Overview to apply.')
-  }catch(e){currentProfile.textContent=e.message}finally{profileBusy=false;profileDisplay()}
+   currentProfile.textContent=tr(powered?'Saved. Adblock was asked to reload DNS filtering.':'Saved. Enable Adblock in Overview to apply.');
+  }catch(e){currentProfile.textContent=e.message}
+  finally{profileBusy=false;profileDisplay();updatePower(status.dataset.phase);profileLabel.focus({preventScroll:true})}
  });
- b.dataset.key=k;b.dataset.count=design.entries(profileState[k]||mask);profileButtons.push(b)
+ b.dataset.key=k;b.dataset.title=tr(name);
+ b.replaceChildren(E('span',{},[E('strong',{},tr(name)),E('small',{},tr(bits===mask?desc:'Custom'))]),E('span',{},design.entries(bits)));
+ profileButtons.push(b);popup.append(b);
 }
 profileDisplay();
-const profile=box('Protection profile',[E('div',{class:'hab-options'},profileButtons),currentProfile]);
 const feedBox=box('Feed health',[health,healthNote,design.button(tr('Manage feeds'),()=>{if(panel.hidden)feedTile.click();panel.scrollIntoView({block:'nearest'})})]);
 let previousRun='';
 function renderStatus(info,active,phase){
@@ -154,7 +197,8 @@ function updatePower(phase){
   if(phase===(powered?'enabled':'disabled')){pendingUntil=0;powerNote.textContent=''}
   else if(phase==='error'||Date.now()>pendingUntil){pendingUntil=0;powerNote.textContent=tr('Check service status in Logs.')}
  }
- power.disabled=!writable||switching||!!pendingUntil||phase==='running';
+ profileLabel.disabled=!writable||!profileState.level||switching||!!pendingUntil||profileBusy;
+ power.disabled=!writable||profileBusy||switching||!!pendingUntil||phase==='running';
  reload.disabled=!writable||!powered||power.disabled;
 }
 power.onchange=async()=>{
@@ -162,7 +206,7 @@ power.onchange=async()=>{
  if(!writable||switching||pendingUntil||(!next&&!confirm(tr('Disable Adblock for all devices? Your rules will be kept.')))){
   power.checked=powered;return;
  }
- switching=true;power.disabled=true;reload.disabled=true;
+ switching=true;profileLabel.disabled=true;currentProfile.textContent="";power.disabled=true;reload.disabled=true;
  powerNote.textContent=tr('Saving…');
  try{
   const reply=await setProfile(':power',next);
@@ -176,7 +220,7 @@ power.onchange=async()=>{
 };
 updatePower('');
 
-const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.3')]),reload]),powerRow,powerNote,row(status,profileLabel),row(detail,last)]);
+const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.4')]),reload]),powerRow,powerNote,profileRow,currentProfile,row(detail,last)]);
 
 let feeds={};
 for(const text of result.slice(0,2)){
@@ -291,7 +335,7 @@ poll.add(() => L.resolveDefault(fs.read_direct('/var/run/adb_runtime.json'), '')
 
  runtimePanel.className='hab-box';
 const dashboard=E('div',{class:'hab-dashboard'},[
-	 E('div',{class:'hab-stack'},[summary,stats,profile]),
+	 E('div',{class:'hab-stack'},[summary,stats]),
 	 E('div',{class:'hab-stack'},[feedBox,panel,recovery,runtimePanel])
 	]);
 	return design.page(tr('Overview'),[dashboard]);
