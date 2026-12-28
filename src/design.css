@@ -153,13 +153,8 @@
 .hab .hab-hero .hab-row:last-child{border-top:1px solid var(--hab-line);padding-bottom:0}
 .hab .hab-profile-tag,.hab .hab-options button{text-transform:capitalize}
 .hab .hab-profile-tag{color:var(--muted);font-size:13px}
-.hab #status:before{display:inline-block;content:'';width:8px;height:8px;border-radius:50%;margin-right:7px;background:currentColor}
 .hab #status[data-phase=enabled],.hab .hab-service-state{color:var(--ok)}
 .hab #status[data-phase=error],.hab [data-blocked=true] .hab-service-state{color:var(--bad)}
-@media(prefers-reduced-motion:no-preference){
- :root:not([data-still=true]):not([data-performance=true]) .hab:not([data-still=true]) #status[data-phase=enabled]:before{animation:habPulse 2.1s infinite}
-}
-@keyframes habPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,currentColor 14%,transparent)}}
 .hab .hab-metrics{gap:8px;align-items:stretch}
 .hab .hab-stack>.hab-metrics{margin:0}
 .hab .hab-metric{display:flex;flex-flow:column;align-items:start;gap:4px;padding:12px 9px;font-size:12px;line-height:1.25;min-width:0;white-space:normal;color:var(--muted)}
@@ -299,11 +294,40 @@
 .hab .hab-clock{grid-column:1/-1}
 .hab .hab-clock input,.hab .hab-clock select{display:block;width:100%;min-width:0}
 .hab .hab-days button[aria-pressed=true]{color:var(--ok);border-color:currentColor}
-.hab #status:before{width:15px;height:17px;vertical-align:middle;clip-path:polygon(50% 0,97% 18%,90% 67%,73% 87%,50% 100%,27% 87%,10% 67%,3% 18%);border-radius:0}
 .hab #status[data-phase=running]{color:var(--cool)}
 .hab #status[data-phase=enabled][data-health=cached]{color:var(--warn)}
 .hab #status[data-phase=enabled][data-health=failed]{color:var(--bad)}
 .hab .hab-hero>small:not(:empty){display:block;color:var(--muted);font-size:12px}
-.hab .hab-metric:first-child>span:before{content:'◈ ';color:var(--ok)}
-.hab .hab-metric:last-child>span:before{content:'▤ ';color:var(--cool)}
 @container(max-width:315px){.hab .hab-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Overview action bar and live indicators */
+.hab .hab-heading:has(.hab-toolbar){gap:5px;align-items:center}
+.hab .hab-heading:has(.hab-toolbar) h2{font-size:clamp(19px,5.8vw,28px);padding:0;border:none}
+.hab .hab-toolbar{display:flex;gap:6px;margin-left:auto}
+.hab .hab-toolbar button.hab-btn{position:relative;display:grid;place-items:center;width:42px;min-width:0;height:42px;padding:0;margin:0;border:1px solid var(--hab-line);border-radius:12px}
+.hab .hab-toolbar button:not(:first-child){color:var(--warn);background:var(--hab-panel)}
+.hab .hab-toolbar button:focus-visible{outline:2px solid var(--cool);outline-offset:2px}
+.hab .hab-toolbar button[data-alert=true]:after{content:'';position:absolute;right:5px;top:5px;background:var(--bad);width:7px;height:7px;border-radius:50%}
+.hab .hab-banner em,.hab .hab-power[data-on=true] b{color:var(--ok)}
+.hab .hab-power input.hab-switch:checked{background:var(--ok)}
+.hab .hab-banner .hab-still{display:none;margin-left:auto;color:var(--warn);font-size:11px}
+.hab[data-still=true] .hab-banner .hab-still,:root:is([data-still=true],[data-performance=true]) .hab .hab-banner .hab-still{display:block}
+.hab .hab-hero #status{display:flex;align-items:center;gap:6px;line-height:1.25}
+.hab #status svg{flex:none;border-radius:50%;padding:4px;box-sizing:content-box;background:color-mix(in srgb,currentColor 11%,transparent)}
+.hab .hab-metric>svg{order:-2;color:var(--ok);margin-bottom:3px}
+.hab .hab-metric:last-child>svg{color:var(--cool)}
+.hab .hab-metric:first-child>small{color:var(--ok)}
+.hab .hab-sources .hab-row{flex-wrap:nowrap;align-items:center}
+.hab .hab-sources small{margin-top:3px;font-variant-numeric:tabular-nums}
+.hab .hab-sources .hab-badge{flex:none;border-radius:20px;padding:5px 9px;background:color-mix(in srgb,currentColor 10%,transparent)}
+.hab .hab-metric strong{font-variant-numeric:tabular-nums}
+.hab .hab-hero[data-phase=running] .hab-power{border-color:var(--cool);position:relative}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-performance=true],[data-still=true]) .hab:not([data-still=true]) #status[data-health=ok] svg{animation:habGlow 2.3s ease-in-out infinite}
+ :root:not([data-performance=true],[data-still=true]) .hab:not([data-still=true]) .hab-toolbar[data-phase=running] button:first-child svg{animation:habSpin 1.3s linear infinite}
+ :root:not([data-performance=true],[data-still=true]) .hab:not([data-still=true]) .hab-hero[data-phase=running] .hab-power:before{content:'';position:absolute;top:-2px;height:2px;width:24%;background:var(--warn);animation:habSlide 1.6s ease-in-out infinite alternate}
+}
+@keyframes habGlow{50%{box-shadow:0 0 0 4px color-mix(in srgb,currentColor 10%,transparent)}}
+@keyframes habSpin{to{transform:rotate(360deg)}}
+@keyframes habSlide{from{left:0}to{left:76%}}
+@media(max-width:370px){.hab .hab-toolbar{gap:4px}.hab .hab-toolbar button.hab-btn{width:38px;height:40px}.hab #status svg{width:17px;height:17px}}

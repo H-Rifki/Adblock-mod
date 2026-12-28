@@ -5,7 +5,9 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.5.5
+v=4.6.0-rc1
+ipkv=4.6.0~rc1
+apkv=4.6.0_rc1
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -49,7 +51,7 @@ install -m644 "$src/luci-app-adblock.json" data/usr/share/luci/menu.d/
 install -m644 "$src/block.js" "$src/overview.js" "$src/settings.js" "$src/checker.js" "$res/view/adblock/"
 install -m644 "$src"/design.* "$res/hornet-adblock/"
 desc='Adblock Mod for LuCI with editable Basic, Balanced and Strict DNS profiles.'
-sed -i "s/^Version:.*/Version: $v/;s/^Description:.*/Description: $desc/;s/^Installed-Size:.*/Installed-Size: $(du -sb data|cut -f1)/" ctrl/control
+sed -i "s/^Version:.*/Version: $ipkv/;s/^Description:.*/Description: $desc/;s/^Installed-Size:.*/Installed-Size: $(du -sb data|cut -f1)/" ctrl/control
 pack() {
  tar --format=gnu --mtime=@1798156800 --owner=0 --group=0 --sort=name -cf - "$@" > "$work/payload.tar"
  gzip -n9c "$work/payload.tar"
@@ -63,10 +65,10 @@ echo /usr/libexec/hornet-clock >> data/lib/apk/packages/hornet-adblock.list
 echo /www/luci-static/resources/view/adblock/checker.js >> data/lib/apk/packages/hornet-adblock.list
 echo /www/luci-static/resources/view/adblock/settings.js >> data/lib/apk/packages/hornet-adblock.list
 find data -exec touch -d @1798156800 {} +
-"$apk" mkpkg --files data -I 'name:hornet-adblock' -I "version:$v" -I 'arch:noarch' \
+"$apk" mkpkg --files data -I 'name:hornet-adblock' -I "version:$apkv" -I 'arch:noarch' \
  -I "description:$desc" -I 'license:GPL-3.0-or-later AND Apache-2.0 AND CC-BY-SA-3.0' \
  -I 'depends:ca-bundle coreutils coreutils-sort gawk jshn jsonfilter libc luci-base rpcd' \
- -I "provides:adblock=$v adblock-any=$v luci-app-adblock=$v luci-app-adblock-any=$v" \
+ -I "provides:adblock=$apkv adblock-any=$apkv luci-app-adblock=$apkv luci-app-adblock-any=$apkv" \
  -I 'replaces:adblock luci-app-adblock' --script post-install:post-install \
  --script post-upgrade:post-upgrade --script pre-deinstall:pre-deinstall -o "$out/Adblock-mod-$v.apk"
 cd "$out"

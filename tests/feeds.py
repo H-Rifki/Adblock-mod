@@ -80,6 +80,17 @@ with sync_playwright() as p:
        document.body.replaceChildren(await overview.render(['','{}','',{}, {level:'balanced',ads_enabled:true}]));
        await tick();
     }""")
+    assert page.locator('.hab-toolbar button').evaluate_all("els=>els.map(b=>b.getAttribute('aria-label'))")==['Reload','Domain Checker','Notifications','Settings']
+    assert page.locator('.hab-toolbar button[data-alert=true]').count()==1
+    for width in [320,360,412,1280]:
+        page.set_viewport_size({'width':width,'height':800})
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+    page.set_viewport_size({'width':360,'height':800})
+    page.evaluate("async()=>{window.prev=run.feed_health;run.feed_health='certpl=updated';await tick()}")
+    assert page.locator('#status svg').evaluate("s=>getComputedStyle(s).animationName")=='habGlow'
+    page.evaluate("document.documentElement.dataset.performance='true'")
+    assert page.locator('#status svg').evaluate("s=>getComputedStyle(s).animationName")=='none'
+    page.evaluate("async()=>{delete document.documentElement.dataset.performance;run.feed_health=prev;await tick()}")
     assert not page.locator('.hab-chart').count()
     for label in ['Blocked Services ›','DNS statistics','DNS Report','Activity log','Controls','Suspend','Settings ›']:
         assert not page.get_by_text(label,exact=True).count(),label
