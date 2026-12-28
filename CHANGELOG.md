@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc7 — Per-service status and TikTok video filtering
+
+- Limit Pending to changed services during manual block and unblock. Preserve other states during reload.
+- Add optional WAN DNS lookups and temporary bidirectional IPv4/IPv6 nftables rules for TikTok Video + LIVE. Shared addresses may affect other sites.
+- Add mobile UI and simulated firewall tests. Hardware validation is pending.
+
 ## v4.6.0-rc6 — Manual service controls
 
 - Manage automatic IP learning individually or together from Services. Change Telegram mode directly here too.
