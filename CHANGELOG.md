@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc1 — Overview polish
+
+- Moved four labeled SVG actions into the header. Added service health icons, a warning indicator and feed counts on a separate line.
+- Added animated total changes and a reload indicator with reduced motion and Performance Mode support.
+- Checked mobile layouts and both package formats. Physical router validation is pending.
+
 ## v4.5.5 — Feed protection and scheduling (test build)
 
 - Added a feed-size guard, serial processing on low-memory routers, per-feed counts and a recent update history.

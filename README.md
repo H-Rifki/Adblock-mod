@@ -1,4 +1,4 @@
-# Adblock-mod 4.5.5 · Test build
+# Adblock-mod 4.6.0-rc1 · Test build
 
 [Install over SSH](#install-over-ssh) · [Changes](CHANGELOG.md)
 
@@ -8,7 +8,19 @@ Back up /etc/config/adblock and /etc/adblock off the router. This test build has
 
 **Xiaomi Mi Router 4A Gigabit and other 128 MB routers** require a compatible OpenWrt installation with LuCI, package dependencies and sufficient free space. Do not run this installer on stock MiWiFi. Check with `ubus call system board`, `free` and `df -h /overlay`. The package uses one feed worker on devices reporting at most 128 MiB. Before enabling filtering, deselect OISD Big and other large feeds under Settings → Feed Selection. Start with Basic and a small feed. Basic changes only the built-in groups. Leave DNS reporting off. Persistent snapshots require more than 8 MiB left over after the new file. Verify memory and DNS responses after a reload and reboot.
 
-## New in 4.5.5
+## New in 4.6.0 RC1
+
+Overview actions from left to right are Reload, Domain Checker, Notifications and Settings. The shield reflects service health. A dot on the bell indicates a warning. Performance Mode and reduced motion disable the animated statistics and shield pulse.
+
+### Router checks before stable release
+
+1. Back up your configuration. Upgrade from 4.5.5, sign out and refresh LuCI. Check that your domain lists, profile and power state are preserved.
+2. Reboot with WAN disconnected and known snapshots. Verify restored feeds. Reconnect and check that retry updates them without a manual reload.
+3. Check a known blocked domain and an allowed domain. Verify the actual DNS responses from a client.
+4. Test a short scheduled block with the router clock synchronized. Check start and end, then remove the test rule and verify that manual rules remain.
+5. Verify OFF and ON, the profile selector and Performance Mode in both themes.
+
+## Features introduced in 4.5.5
 
 - Overview shows feed sizes before deduplication and a shield for service health. Notifications show recent applied lists from this boot. Counts are list entries, not DNS requests.
 - More → Domain Checker compares exact local entries with active blocklist matches, including parent domains. A missed match does not guarantee access.
@@ -71,12 +83,12 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.5.5** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.6.0-rc1** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.5.5` | [Adblock-mod-4.5.5.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/f55e78e20b16695730cbfdb924f2a1abfa064aca/dist/Adblock-mod-4.5.5.apk) |
-| IPK | `4.5.5` | [Adblock-mod-4.5.5.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/f55e78e20b16695730cbfdb924f2a1abfa064aca/dist/Adblock-mod-4.5.5.ipk) |
+| APK | `4.6.0_rc1` | [Adblock-mod-4.6.0-rc1.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.apk) |
+| IPK | `4.6.0~rc1` | [Adblock-mod-4.6.0-rc1.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -84,7 +96,7 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.5.5/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc1/install.sh) before running it as root.
 
 ```sh
 (
@@ -110,8 +122,8 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.5.5/install.sh'
-    echo '711e468b7ef774d0d28ff0108da0791724d3af03b256f9ca6d802767281fdc4f  '"$d/install.sh" | sha256sum -c -
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc1/install.sh'
+    echo '727ad54af57ac9b7c6ff1e7edb8cdbd40a927591a5b9e411f11cffaa2b0d6154  '"$d/install.sh" | sha256sum -c -
     sh "$d/install.sh"
 )
 ```
@@ -149,10 +161,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.5.5.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/f55e78e20b16695730cbfdb924f2a1abfa064aca/dist/Adblock-mod-4.5.5.ipk'
-    printf '%s  %s\n' '416152e536571253d27b600e1c6344a88ab5301979ccc5ab0a1b981907a1f21b' 'Adblock-mod-4.5.5.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc1.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.ipk'
+    printf '%s  %s\n' '5aff407c1f1671818308fc0be8d58e53911bbbc651db189fe5281e1f73749103' 'Adblock-mod-4.6.0-rc1.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.5.5.ipk"
+    opkg install "./Adblock-mod-4.6.0-rc1.ipk"
 )
 ```
 
@@ -183,10 +195,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.5.5.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/f55e78e20b16695730cbfdb924f2a1abfa064aca/dist/Adblock-mod-4.5.5.apk'
-    printf '%s  %s\n' 'bfea1dd877ab42e9c33965356f00a14279f02fe2b1334eb361d99421b92dfa38' 'Adblock-mod-4.5.5.apk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc1.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.apk'
+    printf '%s  %s\n' '15775750db253ec1774930154f2386b8076bcd7acfc98607dad355dc5f72a3b4' 'Adblock-mod-4.6.0-rc1.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.5.5.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc1.apk"
 )
 ```
 
@@ -204,4 +216,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.5.5` and attach `Adblock-mod-4.5.5.apk`, `Adblock-mod-4.5.5.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.6.0-rc1` and attach `Adblock-mod-4.6.0-rc1.apk`, `Adblock-mod-4.6.0-rc1.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
