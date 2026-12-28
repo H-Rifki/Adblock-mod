@@ -2,6 +2,18 @@
 'require baseclass';
 
 const words = {
+ 'Allowlist':'Dibenarkan','Blocklist':'Disekat','Services':'Servis','Protection summary':'Ringkasan perlindungan',
+ 'Allow domains through Adblock.':'Benarkan domain melalui Adblock.','Block domains using DNS.':'Sekat domain melalui DNS.',
+ 'Rule priority':'Keutamaan peraturan','Allowlist takes priority':'Senarai dibenarkan diutamakan',
+ 'Search domains':'Cari domain','Add':'Tambah','Import':'Import','Export':'Eksport','Export requested':'Eksport diminta',
+ 'Edit as text':'Sunting teks','Done':'Selesai','Remove domain?':'Buang domain?','Remove domains':'Buang domain',
+ 'List too large':'Senarai terlalu besar','No matching domains.':'Tiada domain sepadan.','Already listed':'Sudah tersenarai',
+ 'Invalid':'Tidak sah','Duplicates':'Pendua','Conflicts':'Konflik','Read only':'Baca sahaja',
+ 'Saved. Reload requested.':'Disimpan. Muat semula diminta.','Saved. Reload from Overview.':'Disimpan. Muat semula dari Ringkasan.',
+ 'Discard unsaved changes?':'Buang perubahan yang belum disimpan?','Lists changed. Refresh before saving.':'Senarai berubah. Segarkan halaman dahulu.',
+ 'Cannot read domain lists. Refresh to retry.':'Gagal membaca senarai. Segarkan halaman.',
+ 'Legacy rules still active':'Peraturan lama masih aktif','Use one domain per line. Save changes to apply.':'Satu domain setiap baris. Simpan untuk guna.',
+
  'Enable ad blocking?':'Aktifkan sekatan iklan?', 'Save all pending settings and reload?':'Simpan semua tetapan dan muat semula?',
  'All bundled ad domains. Some sites or apps may stop working.':'Semua domain iklan. Sesetengah laman atau aplikasi mungkin terganggu.',
  'Common ads, mobile ad networks and trackers.':'Iklan biasa, rangkaian iklan mudah alih dan penjejak.',
@@ -68,10 +80,10 @@ return baseclass.extend({
 		const page = E('section', { class: 'hab', 'data-theme': theme });
 		if(!document.documentElement.hasAttribute('data-darkmode') && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 			page.dataset.dark='true';
-		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=450' }),
+		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=451' }),
 			E('header', { class: 'hab-heading' }, [E('h2', {}, title)]), ...children);
 		if (page.querySelector('.hab-hero')) {
-			page.append(appearance(page), E('footer',{class:'hab-credit'},'Hornet Adblock Mod  •  v4.5.0  •  H-Rifki'));
+			page.append(appearance(page), E('footer',{class:'hab-credit'},'Hornet Adblock Mod  •  v4.5.1  •  H-Rifki'));
 		}
 		return page;
 	},

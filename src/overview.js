@@ -165,7 +165,7 @@ function renderStatus(info,active,phase){
  if(Date.now()-lastFetch>60000&&phase!=='running')readDashboard();
 }
 
-const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.0')]),reload]),row(status,profileLabel),row(detail,last)]);
+const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.1')]),reload]),row(status,profileLabel),row(detail,last)]);
 
 let feedOption;
 let liveFeeds = [];

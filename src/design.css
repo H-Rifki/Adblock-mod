@@ -214,3 +214,47 @@
 }
 @container(min-width:1090px){.hab .hab-dashboard{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container(max-width:350px){.hab .hab-metric strong{font-size:14px}.hab .hab-metric{font-size:11px;padding:9px 6px}.hab .hab-banner{gap:6px}.hab .hab-logo{width:30px;height:31px}.hab .hab-category{font-size:11px}}
+
+.hab .hab-tabs,.hab .hab-filetools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hab .hab-tabs{margin:12px auto;max-width:600px;border:1px solid var(--hab-line);padding:5px;background:var(--hab-panel);border-radius:16px}
+.hab .hab-tabs .hab-btn{--t:var(--warn);padding:7px 2px;min-height:44px;background:none;color:var(--muted);border:1px solid transparent;overflow-wrap:anywhere}
+.hab .hab-tabs button:nth-child(2),.hab .hab-editor[data-kind=allow]{--t:var(--ok)}
+.hab .hab-tabs button:nth-child(3),.hab .hab-editor[data-kind=block]{--t:var(--bad)}
+.hab .hab-tabs .hab-btn[aria-pressed=true]{border-color:var(--t);color:var(--t);background:color-mix(in srgb,var(--t) 10%,transparent)}
+.hab .hab-tabs span,.hab .hab-editor h3 small{display:inline-block;margin-left:5px;border-radius:14px;padding:2px 6px;background:var(--wash);font-size:12px;color:var(--t)}
+.hab .hab-domains,.hab .hab-editor{display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr);align-items:start}
+.hab .hab-editor{grid-row:1;gap:10px}
+.hab .hab-editor h3{margin:0}.hab .hab-editor h3:before{background:var(--t)}.hab .hab-editor h3 small{float:right}
+.hab .hab-domains p{font-size:13px;color:var(--muted);margin:0}
+.hab .hab-add{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin:0}
+.hab .hab-editor input,.hab .hab-editor textarea{min-width:0;width:100%!important;border-radius:10px;padding:11px;background:var(--wash);border:1px solid var(--hab-line);color:var(--hab-ink);min-height:42px}
+.hab .hab-editor textarea{font:14px/1.55 monospace;resize:vertical}
+.hab .hab-note{font-size:13px;white-space:pre-line;color:var(--warn);overflow-wrap:anywhere}
+.hab .hab-note:empty{display:none}
+.hab .hab-domain,.hab .hab-statline{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--hab-line);min-height:46px;font-size:14px}
+.hab .hab-domain:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--t);flex:none}
+.hab .hab-domain span{flex:1;min-width:0;overflow-wrap:anywhere}
+.hab .hab-domain small{display:block;color:var(--warn)}
+.hab .hab-domain .hab-btn{font-size:21px;color:var(--bad)!important;min-width:40px;background:none!important;border:0}
+.hab .hab-statline{justify-content:space-between}
+.hab .hab-editor .hab-btn{min-height:42px;padding:7px 4px}
+.hab .hab-add .hab-btn{padding:7px 15px}
+.hab .hab-domainrows{max-height:21rem;overflow:auto}
+@container (min-width: 870px){
+ .hab .hab-domains{grid-template-columns:minmax(0,1fr) minmax(400px,1.65fr) minmax(0,1fr)}
+ .hab .hab-editor{grid-column:2}
+}
+@container (max-width: 355px){
+ .hab .hab-tabs{gap:1px}.hab .hab-tabs .hab-btn{font-size:12px}
+ .hab .hab-tabs span{display:block;width:fit-content;margin:3px auto 0}
+ .hab .hab-editor{padding:11px}
+}
+.hab .hab-banner h2{font-size:clamp(18px,3vw,23px);font-weight:700;line-height:1.25;margin:0;padding:0;background:none;border:0;color:var(--hab-ink)}
+.hab .hab-tabs .hab-btn:focus-visible,.hab .hab-editor :focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+.hab .hab-editor h3:before{background:var(--t)}
+.hab .hab-filetools .hab-btn{color:var(--hab-ink)!important}
+@container(min-width:400px){
+ .hab .hab-tabs .hab-btn:before{content:'≡';display:inline-block;margin-right:6px;color:var(--t);font-weight:700}
+ .hab .hab-tabs .hab-btn:nth-child(2):before{content:'✓'}
+ .hab .hab-tabs .hab-btn:nth-child(3):before{content:'⊘'}
+}

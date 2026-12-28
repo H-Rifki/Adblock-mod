@@ -2,6 +2,14 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.5.1 — Unified domain controls (test build)
+
+- Move Allowlist and Blocklist inside Blocked Services. Keep the router's existing domain files and migrate legacy manual service domains to the Blocklist on live installation.
+- Add search, pagination, TXT import preview, export, bulk text editing, removal confirmation and checks for changes made by another session.
+- Prefer Allowlist for identical manual domain entries. Check duplicates without regard to case. Show overlapping rules in both lists.
+- Simplify the mobile header and use a three-column desktop editor. Add Malay labels for domain controls.
+- Tested locally with simulated upgrades and LuCI in Chromium. Physical router validation is pending.
+
 ## v4.5.0 — Hornet dashboard and Blocked Services (test build)
 
 - Overview shows feed health, protection presets, recent activity and recovery settings. DNS statistics require an existing DNS report. No capture is enabled by the dashboard.

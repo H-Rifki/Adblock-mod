@@ -37,11 +37,17 @@
         "/etc/init.d/adblock restore": [
           "exec"
         ]
+      },
+      "ubus": {
+        "file": [
+          "write"
+        ]
       }
     },
     "read": {
       "cgi-io": [
-        "exec"
+        "exec",
+        "download"
       ],
       "file": {
         "/var/run/adblock.pid": [

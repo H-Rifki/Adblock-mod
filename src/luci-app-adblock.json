@@ -27,24 +27,8 @@
       "path": "adblock/overview"
     }
   },
-  "admin/tools/adblock/allowlist": {
-    "title": "Allowlist",
-    "order": 20,
-    "action": {
-      "type": "view",
-      "path": "adblock/allowlist"
-    }
-  },
-  "admin/tools/adblock/blocklist": {
-    "title": "Blocklist",
-    "order": 30,
-    "action": {
-      "type": "view",
-      "path": "adblock/blocklist"
-    }
-  },
   "admin/tools/adblock/feeds": {
-    "title": "Custom Feed Editor",
+    "title": "Custom Feeds",
     "order": 40,
     "action": {
       "type": "view",
@@ -60,7 +44,7 @@
     }
   },
   "admin/tools/adblock/logread": {
-    "title": "Log View",
+    "title": "Logs",
     "order": 60,
     "action": {
       "type": "view",

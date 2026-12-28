@@ -63,4 +63,50 @@ with sync_playwright() as p:
     assert page.evaluate('window.last')==['social',True]
     assert page.locator('.hab-services [data-blocked=true]').count()==2
     print('Mobile UI, search, blocked filter, category confirmation OK')
+    page.evaluate("""async()=>{
+      window.data=['good.test\\n','# old\\nold.test\\n'];
+      window.fs={read_direct:async f=>data[+f.endsWith('blocklist')],write:async(f,s)=>{data[+f.endsWith('blocklist')]=s},exec_direct:async()=>{window.reloaded=true}};
+      window.rpc.declare=()=>async()=>({services:[{id:'youtube',name:'YouTube',category:'stream'}]});
+    }""")
+    page.evaluate('() => { window.block=(function(){'+Path('src/block.js').read_text()+'})(); }')
+    page.evaluate('async()=>document.body.replaceChildren(block.render(await block.load()))')
+    tabs=page.locator('.hab-tabs button')
+    tabs.nth(2).click()
+    area=page.locator('.hab-editor')
+    for width in [320,390,1320]:
+        page.set_viewport_size({'width':width,'height':920})
+        assert page.evaluate('document.body.scrollWidth<=innerWidth')
+        page.screenshot(path='/tmp/dom'+str(width)+'.png')
+    def add(d):
+        area.get_by_placeholder('example.com').fill(d)
+        area.locator('form button').click()
+    add('GOOD.TEST.')
+    assert 'priority' in area.inner_text()
+    add('old.test')
+    assert 'Already listed' in area.inner_text()
+    page.once('dialog',lambda d:d.accept())
+    area.locator('input[type=file]').set_input_files({'name':'domains.txt','mimeType':'text/plain','buffer':b'old.test\ngood.test\nnew.test\nNew.Test\n!\n'})
+    area.get_by_text('Save changes').click()
+    assert page.evaluate('data[1]')=='new.test\n# old\nold.test\n'
+    assert page.evaluate('reloaded')
+    with page.expect_download() as download:
+        area.get_by_text('Export').click()
+    assert download.value.path().read_text()==page.evaluate('data[1]')
+    page.once('dialog',lambda d:d.accept())
+    area.get_by_label('Remove old.test').click()
+    area.get_by_text('Save changes').click()
+    assert 'old.test' not in page.evaluate('data[1]')
+    tabs.nth(1).click()
+    area.get_by_text('Edit as text').click()
+    area.locator('textarea').fill('good.test\nnew.test')
+    page.once('dialog',lambda d:d.accept())
+    area.get_by_text('Save changes').click()
+    assert page.evaluate('data[0]')=='good.test\nnew.test\n'
+    area.locator('textarea').fill('extra.test')
+    page.evaluate("data[1]='remote.test'")
+    page.once('dialog',lambda d:d.accept())
+    area.get_by_text('Save changes').click()
+    assert 'Refresh before' in area.inner_text()
+    assert page.evaluate('data[0]')=='good.test\nnew.test\n'
+    print('Tabs, priority, import/export, removal, stale edits OK')
     browser.close()

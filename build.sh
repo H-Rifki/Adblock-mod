@@ -5,7 +5,7 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.5.0
+v=4.5.1
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -27,6 +27,16 @@ tar xf data.tar.gz -C data
 for hook in post-install post-upgrade pre-deinstall; do
  awk -v key="$hook:" '$1==key {p=1;next} p && !/^    / {exit} p {print substr($0,5)}' dump > "$hook"
  grep -q '^#!/bin/sh' "$hook"
+done
+# Embed the upgrade step in both package formats, without installing a new executable.
+for hook in ctrl/postinst post-install post-upgrade; do
+ awk -v file="$src/migrate.sh" '/^rm -f .*luci-indexcache/ {
+   print "sh <<\"HORNET_MIGRATE\" || echo \"Adblock: check legacy manual domains\" >&2"
+   while ((getline line < file)>0) print line
+   print "HORNET_MIGRATE"
+ }1' "$hook" > patched
+ cat patched > "$hook"
+ grep -q hornet-block.selection "$hook"
 done
 res=data/www/luci-static/resources
 install -m755 "$src/hornet.adblock" data/usr/libexec/rpcd/

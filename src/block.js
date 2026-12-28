@@ -1,6 +1,7 @@
 'use strict';
 'require view';
 'require rpc';
+'require fs';
 'require hornet-adblock.design as design';
 
 const tr=design.tr;
@@ -25,10 +26,184 @@ const errors = {
 	invalid_domain: tr('Enter a valid domain such as example.com.')
 };
 
-return view.extend({
-	load() { return getState(); },
+const files=['/etc/adblock/adblock.allowlist','/etc/adblock/adblock.blocklist'];
+const readLists=()=>Promise.all(files.map(file=>fs.read_direct(file)));
+const limit=100000;
+const bytes=s=>new TextEncoder().encode(s).length;
+const key=line=>line.trim().split(/\s+/)[0].toLowerCase().replace(/\.$/,'');
+const names=text=>new Set(text.split('\n').map(key).filter(d=>d&&!d.startsWith('#')));
 
-	render(initial) {
+function workspace(services,state,loaded){
+ const labels=['Services','Allowlist','Blocklist'].map(tr);
+ const tabs=E('div',{class:'hab-tabs',role:'group','aria-label':tr('Blocked Services')});
+ const panel=E('div',{class:'hab-domains'});
+ const buttons=labels.map((label,i)=>design.button(label,()=>open(i)));
+ tabs.append(...buttons);
+ let active=0,busy=false,dirty=false;
+ let base=loaded;
+ function counts(){
+  buttons.forEach((b,i)=>{
+   b.setAttribute('aria-pressed',String(i===active));
+   b.disabled=busy;
+   b.replaceChildren(document.createTextNode(labels[i]));
+   if(i&&base)b.append(E('span',{},String(names(base[i-1]).size)));
+  });
+ }
+ function open(i){
+  if(busy||i===active||dirty&&!confirm(tr('Discard unsaved changes?')))return;
+  dirty=false;active=i;counts();services.hidden=!!i;panel.hidden=!i;
+  panel.replaceChildren();
+  if(!i)return;
+  if(!base){panel.append(E('p',{},tr('Cannot read domain lists. Refresh to retry.')));return}
+  editor(i-1);
+ }
+ function editor(index){
+  const allow=index===0,other=names(base[1-index]);
+  const writable=L.hasViewPermission()&&bytes(base[index])<limit;
+  const box=E('section',{class:'hab-box hab-editor','data-kind':allow?'allow':'block'});
+  const summary=E('aside',{class:'hab-box'}),help=E('aside',{class:'hab-box'});
+  const status=E('div',{role:'status',class:'hab-note'});
+  const search=E('input',{type:'search',placeholder:tr('Search domains'),'aria-label':tr('Search domains')});
+  const input=E('input',{placeholder:'example.com',maxlength:254,'aria-label':tr('Domain'),autocapitalize:'none',spellcheck:'false'});
+  const add=E('button',{class:'btn hab-btn hab-primary',type:'submit'},tr('Add'));
+  const form=E('form',{class:'hab-add'},[input,add]);
+  const area=E('textarea',{rows:9,spellcheck:'false','aria-label':tr('Edit as text')});
+  const rows=E('div',{class:'hab-domainrows'});
+  const pick=E('input',{type:'file',accept:'.txt,text/plain',hidden:'hidden'});
+  const imp=design.button(tr('Import'),()=>pick.click());
+  const exp=design.button(tr('Export'),()=>{
+   const a=E('a',{download:'hornet-'+(allow?'allowlist':'blocklist')+'.txt'});
+   a.href=URL.createObjectURL(new Blob([area.value],{type:'text/plain'}));a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+   note(tr('Export requested')+' · '+a.download);
+  });
+  const edit=design.button(tr('Edit as text'),()=>{
+   area.hidden=!area.hidden;edit.textContent=tr(area.hidden?'Edit as text':'Done');
+   if(!area.hidden)area.focus();draw();
+  });
+  const save=design.button(tr('Save changes'),commit,true);
+  const total=E('small'),confirmed=new Set();
+  let page=0;
+  area.value=base[index];area.hidden=true;
+  function note(s){status.textContent=s}
+  function set(text){area.value=text;search.value='';page=0;draw();note(tr('Unsaved changes'))}
+  function append(ds){
+   const next=ds.join('\n')+'\n'+area.value;
+   if(bytes(next)>=limit)return note(tr('List too large'));
+   set(next);
+  }
+  function draw(){
+   dirty=area.value!==base[index].replace(/\r\n?/g,'\n');
+   const items=names(area.value),q=search.value.trim().toLowerCase();
+   const visible=[...items].filter(d=>d.includes(q));
+   total.textContent=String(items.size);
+   summary.replaceChildren(E('h3',{},tr('Protection summary')));
+   [state.services.filter(s=>s.enabled).length,...base.map((s,i)=>i===index?items.size:names(s).size)].forEach((n,i)=>
+    summary.append(E('div',{class:'hab-statline'},[i?labels[i]:tr('Blocked Services'),E('strong',{},String(n))])));
+   rows.hidden=form.hidden=search.hidden=!area.hidden;
+   rows.replaceChildren();
+   page=Math.min(page,Math.max(0,Math.ceil(visible.length/20)-1));
+   visible.slice(page*20,page*20+20).forEach(d=>{
+    const remove=design.button('×',()=>{
+     if(confirm(tr('Remove domain?')+'\n'+d)){confirmed.add(d);set(area.value.split('\n').filter(s=>key(s)!==d).join('\n'))}
+    });
+    remove.setAttribute('aria-label',tr('Remove')+' '+d);remove.disabled=!writable||busy;
+    const label=E('span',{},[document.createTextNode(d)]);
+    if(other.has(d))label.append(E('small',{},tr('Allowlist takes priority')));
+    rows.append(E('div',{class:'hab-domain'},[label,remove]));
+   });
+   if(!visible.length)rows.append(E('p',{},tr('No matching domains.')));
+   if(visible.length>20){
+    const prev=design.button('‹',()=>{page--;draw()}),next=design.button('›',()=>{page++;draw()});
+    prev.disabled=!page;next.disabled=(page+1)*20>=visible.length;
+    rows.append(E('div',{class:'hab-actions'},[prev,(page+1)+' / '+Math.ceil(visible.length/20),next]));
+   }
+   add.disabled=input.disabled=imp.disabled=area.readOnly=!writable||busy;
+   edit.disabled=busy;save.disabled=!dirty||busy||!writable;counts();
+  }
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!writable||busy)return;
+   const d=input.value.trim().toLowerCase().replace(/\.$/,'');
+   if(!design.isDomain(d))return note(errors.invalid_domain);
+   if(names(area.value).has(d))return note(tr('Already listed')+' · '+d);
+   if(other.has(d)){
+    if(!allow)return note(tr('Allowlist takes priority')+' · '+d);
+    append([d]);input.value='';note(tr('Allowlist takes priority')+' · '+d);return;
+   }
+   append([d]);input.value='';
+  };
+  pick.onchange=async()=>{
+   const file=pick.files[0];pick.value='';
+   if(!file||busy||!writable)return;
+   if(file.size>limit)return note(tr('List too large'));
+   try{
+    const text=await file.text();
+    if(!box.isConnected||busy)return;
+    const seen=names(area.value),fresh=[];
+    let duplicates=0,conflicts=0,invalid=0;
+    for(const raw of text.split(/\r?\n/)){
+     const d=raw.split('#')[0].trim().toLowerCase().replace(/\.$/,'');
+     if(!d)continue;
+     if(!design.isDomain(d)){invalid++;continue}
+     if(seen.has(d)){duplicates++;continue}
+     seen.add(d);
+     if(other.has(d)){conflicts++;if(!allow)continue}
+     fresh.push(d);
+    }
+    const info=[tr('Import')+' · '+fresh.length,tr('Duplicates')+' · '+duplicates,tr('Conflicts')+' · '+conflicts,tr('Invalid')+' · '+invalid,tr('Allowlist takes priority'),...fresh.slice(0,4)].join('\n');
+    if(!fresh.length)return note(info);
+    if(confirm(info))append(fresh);
+   }catch(e){note(e.message)}
+  };
+  async function commit(){
+   if(!writable||busy||!dirty)return;
+   const seen=new Set(),out=[];
+   for(const line of area.value.split('\n')){
+    if(!line.trim()||line.trim().startsWith('#')){out.push(line);continue}
+    const d=key(line);
+    if(!design.isDomain(d)||!/^[^\s]+(?:\s+#.*)?$/.test(line.trim()))return note(errors.invalid_domain+' · '+line.slice(0,48));
+    if(seen.has(d))return note(tr('Already listed')+' · '+d);
+    seen.add(d);
+    if(!allow&&other.has(d)&&!original.has(d))return note(tr('Allowlist takes priority')+' · '+d);
+    out.push(line.trim().replace(/^\S+/,d));
+   }
+   const value=out.join('\n').replace(/\n*$/,seen.size||out.some(s=>s.trim())?'\n':'');
+   if(bytes(value)>=limit)return note(tr('List too large'));
+   const removed=[...original].filter(d=>!seen.has(d)&&!confirmed.has(d));
+   if(removed.length&&!confirm(tr('Remove domains')+' · '+removed.length+'?\n'+removed.slice(0,4).join('\n')))return;
+   if(allow&&[...seen].some(d=>other.has(d)&&!original.has(d))&&!confirm(tr('Allowlist takes priority')+'. '+tr('Save changes')+'?'))return;
+   busy=true;draw();note(tr('Saving…'));
+   try{
+    const now=await readLists();
+    if(now.some((s,i)=>s!==base[i]))throw Error(tr('Lists changed. Refresh before saving.'));
+    await fs.write(files[index],value);
+    base[index]=area.value=value;original=names(value);confirmed.clear();
+    try{await fs.exec_direct('/etc/init.d/adblock',['reload']);note(tr('Saved. Reload requested.'))}
+    catch(e){note(tr('Saved. Reload from Overview.'))}
+   }catch(e){note(e.message)}finally{busy=false;draw()}
+  }
+  let original=names(base[index]);
+  search.oninput=()=>{page=0;draw()};
+  area.oninput=()=>{draw();note(tr('Unsaved changes'))};
+  box.append(E('h3',{},[labels[index+1],total]),E('p',{},tr(allow?'Allow domains through Adblock.':'Block domains using DNS.')),search,form,status,rows,area,pick,
+   E('div',{class:'hab-filetools'},[imp,exp,edit]),save);
+  help.append(E('h3',{},tr('Rule priority')),E('strong',{},tr('Allowlist takes priority')),E('p',{},tr('Use one domain per line. Save changes to apply.')));
+  panel.append(summary,box,help);
+  draw();
+  if(!writable)note(tr('Read only'));
+  if(index&&state.manual?.length)note(tr('Legacy rules still active')+' · '+state.manual.join(', '));
+ }
+ counts();panel.hidden=true;
+ return [tabs,services,panel];
+}
+
+return view.extend({
+ async load(){
+  const [state,lists]=await Promise.all([getState(),readLists().catch(()=>null)]);
+  return Object.assign(state,{lists});
+ },
+ render(initial){
 		if (!Array.isArray(initial.services) || !initial.services.length)
 			throw new Error(tr('Could not load the service list.'));
 
@@ -126,10 +301,6 @@ return view.extend({
 		}
 		const groupBtn = design.button(tr('Block category'), () => bulk(true));
 		const clearBtn = design.button(tr('Unblock category'), () => bulk(false));
-		const manualRows = E('div', { class: 'hab-list' });
-		const manual = E('input', { class: 'hab-search cbi-input-text', required: true,
-			placeholder: 'example.com', 'aria-label': tr('Domain'), maxlength: 253 });
-		const add = E('button', { type: 'submit', class: 'btn hab-btn hab-primary' }, tr('Add domain'));
 		const categories = groups.map(([id, label, icon]) => [
 			id, E('button', { type: 'button', class: 'hab-category', 'aria-pressed': 'false',
 				click: () => { category = id; onlyBlocked=false; search.value = ''; update(); } }, [
@@ -172,7 +343,7 @@ return view.extend({
 			clearBtn.disabled = disabled || !selected.some(service => byId.get(service.id)?.enabled);
 			ads.checked = Boolean(state.ads_enabled);
 			refreshProfiles();
-			ads.disabled = manual.disabled = add.disabled = disabled;
+			ads.disabled = disabled;
 			rows.forEach((item, id) => {
 				item.input.checked = Boolean(byId.get(id)?.enabled);
 				item.input.disabled = disabled;
@@ -183,11 +354,7 @@ return view.extend({
 			const entries = visible.map(service => rows.get(service.id).row);
 			if (entries.length !== list.children.length || entries.some((entry, i) => entry !== list.children[i]))
 				list.replaceChildren(...(entries.length ? entries : [empty]));
-			manualRows.replaceChildren(...(state.manual || []).slice().sort().map(domain => {
-				const remove = design.button(tr('Remove'), () => change('domain:' + domain, false));
-				remove.disabled = disabled;
-				return E('div', { class: 'hab-row' }, [E('span', { class: 'hab-name' }, domain), remove]);
-			}));
+
 		}
 
 		async function change(id, enabled) {
@@ -199,11 +366,7 @@ return view.extend({
 				const reply = await setState(id, enabled);
 				if (!reply.saved) throw new Error(errors[reply.error] || tr('Could not save the change.'));
 				if (id === 'ads') state.ads_enabled = enabled;
-				else if (id.startsWith('domain:')) {
-					const set = new Set(state.manual || []);
-					if (enabled) set.add(id.slice(7)); else set.delete(id.slice(7));
-					state.manual = [...set];
-				} else {
+				else {
 					state.services.forEach(service => {
 						if (id === service.id || id === service.category) service.enabled = enabled;
 					});
@@ -221,20 +384,9 @@ return view.extend({
 
 		ads.addEventListener('change', () => change('ads', ads.checked));
 		search.addEventListener('input', update);
-		const form = E('form', { class: 'hab-actions' }, [manual, add]);
-		form.addEventListener('submit', async event => {
-			event.preventDefault();
-			const domain = manual.value.trim().toLowerCase().replace(/\.$/, '');
-			if (!design.isDomain(domain)) {
-				feedback.textContent = errors.invalid_domain;
-				return;
-			}
-			if (await change('domain:' + domain, true)) manual.value = '';
-		});
 		update();
-		return design.page(tr('Blocked Services'), [
-			E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},tr('Blocked Services')),count])]),
-			design.hero([E('div', {class:'hab-ad-note'}, [
+        const services=E('div',{class:'hab-servicepanel'},[
+            design.hero([E('div', {class:'hab-ad-note'}, [
 				E('p', {}, tr('YouTube video ads may still appear. Other enabled feeds can also block ads.'))]),
 				E('label', { class: 'hab-switch-label' }, [ads, tr('Block ads')]), panel]),
 			feedback, E('p', {}, tr('The first enabled rule also starts Adblock with its configured feeds.')),
@@ -242,8 +394,17 @@ return view.extend({
 			E('h3', {}, tr('Categories')), E('div', { class: 'hab-categories' }, categories.map(pair => pair[1])),
 			E('div',{class:'hab-tools'},[search,E('div',{class:'hab-actions'},[all,blocked])]),
 			E('div', { class: 'hab-actions hab-heading' }, [heading, E('div', { class: 'hab-actions' }, [groupBtn, clearBtn])]),
-			list, E('details', {}, [E('summary', {}, tr('Manual service blocks')), form, manualRows])
-		]);
+			list
+        ]);
+        const page=design.page(tr('Blocked Services'),[
+            E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},tr('Blocked Services')),count])]),
+            ...workspace(services,state,initial.lists)
+        ]);
+        const banner=page.querySelector('.hab-banner');
+        const headingNode=page.querySelector('header h2');
+        banner.querySelector('strong').replaceWith(headingNode);
+        page.querySelector('header').remove();
+        return page;
 	},
 	handleSaveApply: null,
 	handleSave: null,
