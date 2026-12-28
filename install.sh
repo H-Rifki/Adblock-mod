@@ -30,12 +30,12 @@ fi
 
 case "$manager" in
     opkg)
-        package='Adblock-mod-4.6.0-rc8.ipk'
-        digest='0eaf73de204c79afc3fde75d91eabf474a0ff965914fbd5e7ada82f3e6a1d830'
+        package='Adblock-mod-4.6.0-rc9.ipk'
+        digest='c672d48c3ee2945804039b82bd9683c13fef53bfa62851bb7f07868a4812c329'
         ;;
     apk)
-        package='Adblock-mod-4.6.0-rc8.apk'
-        digest='06ac597f0f00af733453ec3aebab41ddc24a70ed9eb3bad6386b3059660caca9'
+        package='Adblock-mod-4.6.0-rc9.apk'
+        digest='fef158418d9bf4389c717025b11ab91235f7c0884d8a7335cfad91310e4b63d7'
         ;;
     *)
         fail 'Usage: sh install.sh [opkg|apk]'
@@ -76,7 +76,7 @@ trap 'exit 1' HUP INT TERM
 cd "$work_dir"
 
 printf '%s: using %s to install %s.\n' "$project" "$manager" "$package"
-download "$package" "https://raw.githubusercontent.com/H-Rifki/$project/40c1265ac19f1c053d4e911aa976d1a2ea1da9b7/dist/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
+download "$package" "https://raw.githubusercontent.com/H-Rifki/$project/c233e57db19be25e2e39ffcfff3bc7bf1d6f2f24/dist/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
 printf '%s  %s\n' "$digest" "$package" | sha256sum -c - || fail 'Checksum verification failed.'
 
 case "$manager" in

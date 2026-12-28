@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc9 — Video filter startup
+
+- Apply video filtering after DNS loads even if the watcher is missing. Change the watcher command on upgrade and record its heartbeat.
+- Support BusyBox flock without the timeout option. Add a read-only hornet-video status command.
+- Test a clean watcher start and a missing watcher with mock DNS and nftables. Hardware playback remains unverified.
+
 ## v4.6.0-rc8 — Keep Auto Learn IPs open
 
 - Save one service preference using the existing write RPC without triggering global LuCI Apply. Keep the selected service, panel and scroll position.
