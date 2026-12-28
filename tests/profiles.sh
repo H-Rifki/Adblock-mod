@@ -53,3 +53,29 @@ touch fail
 call profile:basic:1111 1 | grep -q 'error reload'
 cmp old "$sel"
 echo 'Profiles and rollback OK'
+rm -f fail
+printf '%s\n' 'uci() {
+ case "$*" in
+  *batch) sed -n "s/^set adblock.global.adb_enabled=//p" > power;;
+  *get*) cat power;;
+ esac
+}' >> mock
+printf '#!/bin/sh\necho "$1" >> calls\n[ "$1" != restart ] || [ ! -f fail ]\n' > init
+echo 1 > power
+save :power 0
+test "$(cat power)" = 0
+cmp old "$sel"
+save ads 0
+test "$(cat power)" = 0
+save ads 1
+test "$(cat power)" = 0
+cp "$sel" rules
+touch fail
+call :power 1 | grep -q 'error reload'
+test "$(cat power)" = 0
+rm fail
+save :power 1
+test "$(cat power)" = 1
+cmp rules "$sel"
+test "$(grep -c ^restart calls)" = 3
+echo 'Power OFF, rules preserved, restart rollback and ON OK'

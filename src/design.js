@@ -2,6 +2,10 @@
 'require baseclass';
 
 const words = {
+ 'Enable Adblock':'Aktifkan Adblock','Section':'Bahagian','Disable Adblock for all devices? Your rules will be kept.':'Matikan Adblock untuk semua peranti? Peraturan anda akan dikekalkan.',
+ 'Saved. Check status in Overview.':'Disimpan. Semak status dalam Ringkasan.','Check service status in Logs.':'Semak status servis dalam Log.',
+ 'Use Enable Adblock in Overview to turn DNS filtering on or off.':'Gunakan suis Aktifkan Adblock dalam Ringkasan untuk mengawal tapisan DNS.',
+ 'Starting protection…':'Mengaktifkan perlindungan…','Stopping protection…':'Menghentikan perlindungan…','Saved. Enable Adblock in Overview to apply.':'Disimpan. Aktifkan Adblock dalam Ringkasan untuk guna.',
  'Allowlist':'Dibenarkan','Blocklist':'Disekat','Services':'Servis','Protection summary':'Ringkasan perlindungan',
  'Allow domains through Adblock.':'Benarkan domain melalui Adblock.','Block domains using DNS.':'Sekat domain melalui DNS.',
  'Rule priority':'Keutamaan peraturan','Allowlist takes priority':'Senarai dibenarkan diutamakan',
@@ -74,16 +78,27 @@ function appearance(page) {
 
 return baseclass.extend({
  tr, brand,
+ applyChanges(ui){
+  // LuCI signals completion by event. apply() may return immediately.
+  return new Promise((resolve,reject)=>{
+   const cleanup=()=>{clearTimeout(timer);document.removeEventListener('uci-applied',done)};
+   const done=()=>{cleanup();resolve()};
+   const fail=e=>{cleanup();reject(e)};
+   const timer=setTimeout(()=>fail(Error(tr('Apply not confirmed. Check pending changes.'))),60000);
+   document.addEventListener('uci-applied',done);
+   try{Promise.resolve(ui.changes.apply()).catch(fail)}catch(e){fail(e)}
+  });
+ },
  entries(mask){return [463,8,28,45424].reduce((v,n,i)=>v+(mask[i]==='1'?n:0),0).toLocaleString('en')},
 	page(title, children) {
 		const theme = String(L.media() || '').split('/').filter(Boolean).pop() || '';
 		const page = E('section', { class: 'hab', 'data-theme': theme });
 		if(!document.documentElement.hasAttribute('data-darkmode') && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 			page.dataset.dark='true';
-		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=451' }),
+		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=452' }),
 			E('header', { class: 'hab-heading' }, [E('h2', {}, title)]), ...children);
 		if (page.querySelector('.hab-hero')) {
-			page.append(appearance(page), E('footer',{class:'hab-credit'},'Hornet Adblock Mod  •  v4.5.1  •  H-Rifki'));
+			page.append(appearance(page), E('footer',{class:'hab-credit'},'Hornet Adblock Mod  •  v4.5.2  •  H-Rifki'));
 		}
 		return page;
 	},

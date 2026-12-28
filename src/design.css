@@ -258,3 +258,17 @@
  .hab .hab-tabs .hab-btn:nth-child(2):before{content:'✓'}
  .hab .hab-tabs .hab-btn:nth-child(3):before{content:'⊘'}
 }
+
+.hab label.hab-power{display:flex;align-items:center;gap:12px;margin:12px 0 6px;padding:14px 0 9px;border-top:1px solid var(--hab-line);cursor:pointer;color:var(--hab-ink)}
+.hab .hab-power strong{flex:1;font-size:17px}
+.hab .hab-power b{font-size:14px;color:var(--muted)}
+.hab .hab-power[data-on=true] b{color:var(--warn)}
+.hab .hab-power input.hab-switch{margin:0;flex:none;transform:scale(1.12);margin-right:4px}
+.hab .hab-power-note:empty{display:none}
+.hab .hab-power-note{color:var(--warn);overflow-wrap:anywhere}
+.hab-settings .hab-native-tabs{display:none!important}
+.hab-settings .hab-section{display:grid;gap:5px;color:var(--warn);font-weight:650;margin-bottom:12px}
+.hab-settings .hab-section select{width:100%;max-width:100%;color:var(--hab-ink);background:var(--hab-panel);font-size:16px;padding:10px;border:1px solid var(--hab-line)}
+.hab-settings .hab-save{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.hab-settings .hab-save button.hab-btn{min-height:44px}
+.hab-settings .cbi-map{min-width:0;overflow-wrap:anywhere}

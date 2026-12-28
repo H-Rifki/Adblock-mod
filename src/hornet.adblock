@@ -98,7 +98,7 @@ get_state() {
 }
 
 set_state() (
-	local request id enabled type old previous temporary directory config_changed lockdir
+	local request id enabled type old previous temporary directory lockdir
 	directory=
 	lockdir=
 	trap '[ -z "$directory" ] || rm -rf "$directory"; [ -z "$lockdir" ] || rmdir "$lockdir"' EXIT
@@ -111,7 +111,7 @@ set_state() (
 	json_get_var id id
 	case "$enabled" in 0|1) ;; *) error_reply invalid; return;; esac
 	case "$id" in
-		all|ads) ;;
+		all|ads|:power) ;;
 		profile:basic:[01][01][01][01]|profile:balanced:[01][01][01][01]|profile:strict:[01][01][01][01])
 			[ "$enabled" = 1 ] || { error_reply invalid; return; }
 			;;
@@ -148,6 +148,30 @@ set_state() (
 	previous="$(uci -q get adblock.global.adb_enabled)"
 	[ -z "$previous" ] || [ "$previous" = 0 ] || [ "$previous" = 1 ] || { error_reply invalid; return; }
 	directory="$(mktemp -d /etc/adblock/.hornet-block.XXXXXX)" || { error_reply storage; return; }
+	# A power request only changes adb_enabled, never the service selection.
+	if [ "$id" = :power ]; then
+		if [ "$previous" != "$enabled" ]; then
+			printf 'set adblock.global.adb_enabled=%s\ncommit adblock\n' "$enabled" |
+				uci -q -t "$directory" batch || { error_reply config; return; }
+		fi
+		if [ "$(uci -q get adblock.global.adb_enabled)" = "$enabled" ] &&
+			"$init" restart 9>&- >/dev/null 2>&1; then
+			json_init
+			json_add_boolean saved 1
+			json_dump
+			return
+		fi
+		{
+			if [ -n "$previous" ]; then
+				printf 'set adblock.global.adb_enabled=%s\n' "$previous"
+			else
+				printf 'delete adblock.global.adb_enabled\n'
+			fi
+			printf 'commit adblock\n'
+		} | uci -q -t "$directory" batch || { error_reply config; return; }
+		error_reply reload
+		return
+	fi
 	temporary="$directory/selection"
 	old=/dev/null
 	if [ -f "$selection" ]; then
@@ -189,13 +213,8 @@ set_state() (
 	printf '%s\n' "@level:$level" "@basic:$basic" "@balanced:$balanced" "@strict:$strict" >> "$temporary" ||
 		{ error_reply storage; return; }
 
-	if [ "$enabled" = 1 ] && [ "$previous" != 1 ]; then
-		printf '%s\n' 'set adblock.global.adb_enabled=1' 'commit adblock' |
-			uci -q -t "$directory" batch || { error_reply config; return; }
-		[ "$(uci -q get adblock.global.adb_enabled)" = 1 ] || { error_reply config; return; }
-		config_changed=1
-	fi
-	if chmod 0600 "$temporary" && mv -f "$temporary" "$selection" && "$init" reload 9>&- >/dev/null 2>&1; then
+	if chmod 0600 "$temporary" && mv -f "$temporary" "$selection" &&
+		{ [ "$previous" != 1 ] || "$init" reload 9>&- >/dev/null 2>&1; }; then
 		json_init
 		json_add_boolean saved 1
 		json_dump
@@ -206,16 +225,6 @@ set_state() (
 		rm -f "$selection"
 	else
 		mv -f "$old" "$selection"
-	fi
-	if [ "$config_changed" = 1 ]; then
-		{
-			if [ -n "$previous" ]; then
-				printf 'set adblock.global.adb_enabled=%s\n' "$previous"
-			else
-				printf '%s\n' 'delete adblock.global.adb_enabled'
-			fi
-			printf '%s\n' 'commit adblock'
-		} | uci -q -t "$directory" batch || { error_reply config; return; }
 	fi
 	error_reply reload
 )

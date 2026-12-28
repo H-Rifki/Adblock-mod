@@ -27,30 +27,6 @@
       "path": "adblock/overview"
     }
   },
-  "admin/tools/adblock/feeds": {
-    "title": "Custom Feeds",
-    "order": 40,
-    "action": {
-      "type": "view",
-      "path": "adblock/feeds"
-    }
-  },
-  "admin/tools/adblock/dnsreport": {
-    "title": "DNS Report",
-    "order": 50,
-    "action": {
-      "type": "view",
-      "path": "adblock/dnsreport"
-    }
-  },
-  "admin/tools/adblock/logread": {
-    "title": "Logs",
-    "order": 60,
-    "action": {
-      "type": "view",
-      "path": "adblock/logread"
-    }
-  },
   "admin/tools/adblock/block": {
     "title": "Blocked Services",
     "order": 15,
@@ -62,6 +38,45 @@
       "acl": [
         "hornet-adblock-block"
       ]
+    }
+  },
+  "admin/tools/adblock/settings": {
+    "title": "Settings",
+    "order": 20,
+    "action": {
+      "type": "view",
+      "path": "adblock/settings"
+    }
+  },
+  "admin/tools/adblock/more": {
+    "title": "More",
+    "order": 30,
+    "action": {
+      "type": "firstchild"
+    }
+  },
+  "admin/tools/adblock/more/feeds": {
+    "title": "Custom Feeds",
+    "order": 40,
+    "action": {
+      "type": "view",
+      "path": "adblock/feeds"
+    }
+  },
+  "admin/tools/adblock/more/dnsreport": {
+    "title": "DNS Report",
+    "order": 50,
+    "action": {
+      "type": "view",
+      "path": "adblock/dnsreport"
+    }
+  },
+  "admin/tools/adblock/more/logread": {
+    "title": "Logs",
+    "order": 60,
+    "action": {
+      "type": "view",
+      "path": "adblock/logread"
     }
   }
 }

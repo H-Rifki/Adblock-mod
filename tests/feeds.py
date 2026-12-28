@@ -27,8 +27,8 @@ with sync_playwright() as p:
         window.poll={add:f=>window.tick=f};
         window.fs={read_direct:async()=>JSON.stringify(run),exec_direct:async (cmd,argv)=>window.action=argv[0]};
         window.dom={callClassMethod:async()=>window.saved=sel.slice()};
-        window.ui={changes:{apply:async()=>{}}};
-        window.uci={get:()=>undefined};window.widgets={};
+        window.ui={changes:{apply:()=>{window.action='waiting';setTimeout(()=>document.dispatchEvent(new Event('uci-applied')),40)}}};
+        window.uci={get:(p,s,k)=>k==='adb_feed'?sel:'1',set:(p,s,k,v)=>window.saved=v,save:async()=>{}};window.widgets={};
         window.form={Map:class {
           section(){return {tab(){},taboption(){return {value(){},depends(){},getUIElement(){return {
             getValue:()=>sel,setValue:v=>sel=v
@@ -49,20 +49,21 @@ with sync_playwright() as p:
     assert page.locator('.hab-metric').evaluate_all('els=>new Set(els.map(e=>e.offsetTop)).size')==1
     tile.click()
     assert panel.locator('input').count()==4
+    page.evaluate("L.url=(...a)=>{window.visited=a.at(-1);return '#'}")
     panel.get_by_text('Manage All Feeds').click()
-    assert page.evaluate('window.visited')
+    assert page.evaluate('window.visited')=='settings'
     panel.get_by_text('Reset Default Feeds').click()
     assert page.evaluate('sel')==['certpl','adaway']
     panel.locator('input').first.click()
-    assert page.evaluate('sel.includes("adaway") && sel.includes("adguard_tracking")')
+    assert panel.locator('input:checked').count()==3
     page.once('dialog',lambda d:d.accept())
     panel.get_by_text('Reset Default Feeds').click()
     assert page.evaluate('!window.saved')
     panel.get_by_text('Apply',exact=True).click()
     assert page.evaluate('window.saved')==['adguard_tracking','certpl','oisd_big']
-    assert page.evaluate('window.action')=='restart'
+    page.wait_for_function("window.action==='restart'")
     page.evaluate("""async()=>{run={active_feeds:['-'],adblock_status:'error'};await tick()}""")
-    assert tile.locator('strong').inner_text()=='0'
+    assert tile.locator('strong').inner_text()=='0 / 2'
     tile.click()
     assert not panel.is_visible()
     page.evaluate('L.hasViewPermission=()=>false')
@@ -72,7 +73,7 @@ with sync_playwright() as p:
     page.evaluate("""async()=>{
        document.documentElement.dataset.darkmode='true';
        document.body.style='background:#090d12;font:14px Arial;margin:12px';
-       window.uci={get:(p,s,k)=>k==='adb_report'?'1':undefined,set:()=>{}};
+       window.uci={get:(p,s,k)=>['adb_report','adb_enabled'].includes(k)?'1':undefined,set:()=>{}};
        L.hasViewPermission=()=>true;
        run={active_feeds:['certpl','adguard_tracking','oisd_big'],feed_health:'certpl=updated adguard_tracking=restored oisd_big=failed',adblock_status:'enabled',blocked_domains:'405 482',dns_backend:'dnsmasq (2.93-r4), /tmp/dnsmasq.long, 37.53 MB',last_run:'mode: retry, 2026-12-28T01:04:37+08:00, duration: 0m 17s, 1216 MB'};
        fs.exec_direct=async(cmd,args)=>{window.action=args[0];return args[0]==='dashboard'?['backup 3 4200000 1798430000','event 1798430000 retry 405482','dns 210 42 1798430000','hours '+Array.from({length:24},(_,i)=>i%5).join(' '),'top example.net 12'].join(String.fromCharCode(10)):'3 0'};
@@ -93,4 +94,39 @@ with sync_playwright() as p:
     page.get_by_text('Restore now',exact=True).click()
     assert page.evaluate("window.action")=='restore'
     print('Feed panel and dashboard OK')
+    switch=page.get_by_role('switch',name='Enable Adblock')
+    assert switch.is_checked() and not page.locator('.cbi-map').count()
+    page.once('dialog',lambda d:d.dismiss())
+    switch.click()
+    assert switch.is_checked()
+    page.once('dialog',lambda d:d.accept())
+    switch.click()
+    assert not switch.is_checked() and page.evaluate('last')==[':power',False]
+    page.evaluate("async()=>{run.adblock_status='disabled';await tick()}")
+    assert tile.locator('strong').inner_text()=='—'
+    switch.click()
+    assert page.evaluate('last')==[':power',True]
+    page.evaluate("async()=>{run.adblock_status='enabled';await tick()}")
+    assert switch.is_checked() and switch.is_enabled()
+    page.evaluate('''() => {
+      form.Map=class {
+       constructor(){this.tabs=[]}
+       section(){return {tab:(id,title)=>this.tabs.push([id,title]),taboption:(group,type,id)=>{if(id==='adb_enabled')throw Error('duplicate switch');return {value(){},depends(){}}}}}
+       async save(){window.savedMap=true}
+       async render(){return E('div',{class:'cbi-map'},E('ul',{class:'cbi-tabmenu'},this.tabs.map(([id,title])=>E('li',{'data-tab':id},E('a',{click:e=>{
+         document.querySelectorAll('li').forEach(li=>li.className='');e.target.parentElement.className='cbi-tab';window.selected=id;
+       }},title)))))}
+      }
+      location.hash='feeds';
+    }''')
+    page.evaluate('async()=>{const settings=(function(){'+Path('src/settings.js').read_text()+'})();document.body.replaceChildren(await settings.render(["","{}",""]))}')
+    picker=page.locator('.hab-section select')
+    assert picker.locator('option').count()==6 and picker.input_value()=='feeds'
+    for key in ['general','additional','adv_dns','adv_report','adv_email','feeds']:
+        picker.select_option(key)
+        assert page.evaluate('selected')==key
+    for label,action in [('Save & Reload','reload'),('Save & Restart','restart')]:
+        page.get_by_text(label,exact=True).click()
+        page.wait_for_function('x=>savedMap && window.action===x',arg=action)
+    print('Power, cancel, stats, Settings picker and save actions OK')
     browser.close()

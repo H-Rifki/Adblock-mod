@@ -2,6 +2,14 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.5.2 — Overview power switch and Settings (test build)
+
+- Place Enable Adblock on Overview with confirmation before switching off. Preserve feeds, profiles, domain lists and service rules. A failed restart request rolls back the power option.
+- Keep filtering off while editing services or profiles until explicitly enabled. The master switch controls adb_enabled. The OpenWrt startup service must be enabled.
+- Move the six configuration sections to Settings, next to Blocked Services. Use the section picker on supported themes and retain native tabs as a fallback. Wait for LuCI application before reload or restart.
+- Group Custom Feeds, DNS Report and Logs in More. Update Overview navigation and keep Suspend and Resume independent from persistent power.
+- Tested with simulated router state, LuCI fixtures, package extraction and Chromium. Physical router validation remains pending.
+
 ## v4.5.1 — Unified domain controls (test build)
 
 - Move Allowlist and Blocklist inside Blocked Services. Keep the router's existing domain files and migrate legacy manual service domains to the Blocklist on live installation.

@@ -371,7 +371,7 @@ return view.extend({
 						if (id === service.id || id === service.category) service.enabled = enabled;
 					});
 				}
-				feedback.textContent = tr('Saved. Adblock was asked to reload DNS filtering.');
+				feedback.textContent = tr(state.adblock_enabled?'Saved. Adblock was asked to reload DNS filtering.':'Saved. Enable Adblock in Overview to apply.');
 				return true;
 			} catch (error) {
 				feedback.textContent = error.message;
@@ -389,7 +389,7 @@ return view.extend({
             design.hero([E('div', {class:'hab-ad-note'}, [
 				E('p', {}, tr('YouTube video ads may still appear. Other enabled feeds can also block ads.'))]),
 				E('label', { class: 'hab-switch-label' }, [ads, tr('Block ads')]), panel]),
-			feedback, E('p', {}, tr('The first enabled rule also starts Adblock with its configured feeds.')),
+			feedback, E('p', {}, tr('Use Enable Adblock in Overview to turn DNS filtering on or off.')),
 
 			E('h3', {}, tr('Categories')), E('div', { class: 'hab-categories' }, categories.map(pair => pair[1])),
 			E('div',{class:'hab-tools'},[search,E('div',{class:'hab-actions'},[all,blocked])]),
