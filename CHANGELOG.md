@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc2 — Visible selections
+
+- Isolated active tabs and schedule day buttons from the generic theme skin. Selected days show a check mark.
+- Kept Remove on one line and separated service, weekdays and time in narrow layouts.
+- Tested selection after focus changes, six viewport widths and simulated save/reopen. Set HORNET_CSS to a local Hornet stylesheet when running tests/ui.py to check theme integration.
+
 ## v4.6.0-rc1 — Overview polish
 
 - Moved four labeled SVG actions into the header. Added service health icons, a warning indicator and feed counts on a separate line.

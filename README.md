@@ -1,4 +1,4 @@
-# Adblock-mod 4.6.0-rc1 · Test build
+# Adblock-mod 4.6.0-rc2 · Test build
 
 [Install over SSH](#install-over-ssh) · [Changes](CHANGELOG.md)
 
@@ -7,6 +7,14 @@
 Back up /etc/config/adblock and /etc/adblock off the router. This test build has been exercised with simulated LuCI and OpenWrt services. Real hardware, procd scheduling and upgrade paths still require verification. The APK is unsigned. The installer verifies the package SHA-256 before installation.
 
 **Xiaomi Mi Router 4A Gigabit and other 128 MB routers** require a compatible OpenWrt installation with LuCI, package dependencies and sufficient free space. Do not run this installer on stock MiWiFi. Check with `ubus call system board`, `free` and `df -h /overlay`. The package uses one feed worker on devices reporting at most 128 MiB. Before enabling filtering, deselect OISD Big and other large feeds under Settings → Feed Selection. Start with Basic and a small feed. Basic changes only the built-in groups. Leave DNS reporting off. Persistent snapshots require more than 8 MiB left over after the new file. Verify memory and DNS responses after a reload and reboot.
+
+## New in 4.6.0 RC2
+
+The active Blocked Services tab stays gold after tapping. Selected schedule days show a check mark on gold. Dark buttons with hollow circles are unselected. Saved rules list the service, days and time next to a single-line Remove button.
+
+[Mobile screenshot from a simulated LuCI session with Hornet CSS](preview-schedules-rc2.png)
+
+Select a service, tap the days, set the times, then choose **Add schedule** and **Save changes**. A new draft starts with Sunday through Thursday selected. Saved rules are listed below it. Sign out and reopen LuCI after upgrading to refresh cached scripts.
 
 ## New in 4.6.0 RC1
 
@@ -83,12 +91,12 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.6.0-rc1** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.6.0-rc2** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.6.0_rc1` | [Adblock-mod-4.6.0-rc1.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.apk) |
-| IPK | `4.6.0~rc1` | [Adblock-mod-4.6.0-rc1.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.ipk) |
+| APK | `4.6.0_rc2` | [Adblock-mod-4.6.0-rc2.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.apk) |
+| IPK | `4.6.0~rc2` | [Adblock-mod-4.6.0-rc2.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -96,7 +104,7 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc1/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc2/install.sh) before running it as root.
 
 ```sh
 (
@@ -122,8 +130,8 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc1/install.sh'
-    echo '727ad54af57ac9b7c6ff1e7edb8cdbd40a927591a5b9e411f11cffaa2b0d6154  '"$d/install.sh" | sha256sum -c -
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc2/install.sh'
+    echo '1a678e97c4d4b1c0dcfc76b3f9e2a503d0095548c845920f1afa3311b4517aee  '"$d/install.sh" | sha256sum -c -
     sh "$d/install.sh"
 )
 ```
@@ -161,10 +169,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.6.0-rc1.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.ipk'
-    printf '%s  %s\n' '5aff407c1f1671818308fc0be8d58e53911bbbc651db189fe5281e1f73749103' 'Adblock-mod-4.6.0-rc1.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc2.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.ipk'
+    printf '%s  %s\n' 'f50d73218975c982da3f6470fbbb27ded8b9142b41fb67dcab3cd1706303c36b' 'Adblock-mod-4.6.0-rc2.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.6.0-rc1.ipk"
+    opkg install "./Adblock-mod-4.6.0-rc2.ipk"
 )
 ```
 
@@ -195,10 +203,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.6.0-rc1.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/5605481ebb69217fac616cbde9bea021c1baf488/dist/Adblock-mod-4.6.0-rc1.apk'
-    printf '%s  %s\n' '15775750db253ec1774930154f2386b8076bcd7acfc98607dad355dc5f72a3b4' 'Adblock-mod-4.6.0-rc1.apk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc2.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.apk'
+    printf '%s  %s\n' '3be7290f1e89be95917c93a552c3843a94a5258bf1e3a3a1617e5c8dbb690830' 'Adblock-mod-4.6.0-rc2.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc1.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc2.apk"
 )
 ```
 
@@ -216,4 +224,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.6.0-rc1` and attach `Adblock-mod-4.6.0-rc1.apk`, `Adblock-mod-4.6.0-rc1.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.6.0-rc2` and attach `Adblock-mod-4.6.0-rc2.apk`, `Adblock-mod-4.6.0-rc2.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
