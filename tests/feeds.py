@@ -80,7 +80,12 @@ with sync_playwright() as p:
        document.body.replaceChildren(await overview.render(['','{}','',{}, {level:'balanced',ads_enabled:true}]));
        await tick();
     }""")
-    assert page.locator('.hab-chart i').count()==24
+    assert not page.locator('.hab-chart').count()
+    for label in ['Blocked Services ›','DNS statistics','DNS Report','Activity log','Controls','Suspend','Settings ›']:
+        assert not page.get_by_text(label,exact=True).count(),label
+    for label in ['Protection profile','Advanced information','Appearance','Feed health','Auto recovery']:
+        assert page.get_by_text(label,exact=True).is_visible(),label
+    assert page.locator('.hab-options button').count()==3
     assert page.locator('.hab-badge').all_inner_texts()==['Updated','Restored','Failed']
     assert page.locator('.hab-feed-tile strong').inner_text()=='2 / 3'
     assert page.locator('.hab-metric').first.inner_text().find('405,482')>=0

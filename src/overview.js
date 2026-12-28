@@ -28,11 +28,9 @@ reload.disabled = !L.hasViewPermission();
 const writable=L.hasViewPermission();
 const row=(a,b)=>E('div',{class:'hab-row'},[E('span',{},a),b]);
 const box=(title,children)=>E('section',{class:'hab-box'},[E('h3',{},tr(title)),...children]);
-const go=path=>{location.href=L.url('admin','tools','adblock',...path.split('/'))};
 const setting=(key,d)=>uci.get?.('adblock','global',key)??d;
-const health=E('div'),healthNote=E('small'),history=E('div'),last=E('small');
+const health=E('div'),healthNote=E('small'),last=E('small');
 const totalMemory=E('small'),backupSize=E('span',{},'—'),backupAt=E('small'), recoveryNote=E('small',{role:'status'});
-const dns=E('div'),dnsNote=E('small',{role:'status'});
 const retries=E('select',{'aria-label':tr('Retry interval')},[15,30,60,120].map(n=>E('option',{value:String(n)},n+' s')));
 retries.value=setting('adb_retryseconds','30');
 const restore=E('input',{type:'checkbox',class:'hab-switch',role:'switch','aria-label':tr('Auto Restore')});
@@ -73,44 +71,19 @@ const recovery=box('Auto recovery',[
  row(tr('Auto Restore'),restore),row(tr('Auto Retry'),retry),row(tr('Retry interval'),retries),saveRecovery,
  row(tr('Backup'),backupSize),backupAt,E('div',{class:'hab-actions'},[snapshot,recover]),recoveryNote
 ]);
-const refresh=writeBtn('Refresh report',async()=>{
- dnsNote.textContent=tr('Updating')+'…';
- await fs.exec_direct('/etc/init.d/adblock',['report','gen','10','50','+']);
- await readDashboard()
-});
-const reporting=setting('adb_report','0')==='1';
-refresh.hidden=!reporting;
-const graph=box('DNS statistics',[dns,dnsNote,E('div',{class:'hab-actions'},[refresh,design.button('DNS Report',()=>go('more/dnsreport'))])]);
 let lastFetch=0,reading=false;
 async function readDashboard(){
  if(reading)return;
  reading=true;lastFetch=Date.now();
  try{
   const raw=await fs.exec_direct('/usr/bin/adblock.sh',['dashboard']);
-  const rows=raw.trim().split('\n').map(line=>line.split(' '));
-  const [kind,n,size,stamp]=rows[0];
-  history.replaceChildren(...rows.filter(a=>a[0]==='event').map(([,ts,action,domains])=>
-    row(new Date(+ts*1000).toLocaleTimeString(),action+' · '+Number(domains).toLocaleString('en'))));
+  const [kind,n,size,stamp]=raw.split('\n',1)[0].split(' ');
   if(kind!=='backup')throw new Error('No dashboard data');
   backupSize.textContent=+n?n+' · '+(+size/1048576).toFixed(2)+' MiB':tr('No saved lists');
   backupAt.textContent=+stamp?new Date(stamp*1000).toLocaleString():'';
   recover.disabled=!writable||!+n||status.dataset.phase!=='enabled';
-  const stats=rows.find(a=>a[0]==='dns'),hours=rows.find(a=>a[0]==='hours')?.slice(1).map(Number);
-  dns.replaceChildren();
-  dnsNote.textContent=reporting?tr('No report yet'):tr('Use DNS Report to enable capture.');
-  if(reporting&&stats&&hours?.length===24){
-   const [,total,hits,end]=stats,peak=Math.max(1,...hours);
-   const chart=E('div',{class:'hab-chart'},hours.map((n,i)=>{
-    const bar=E('i',{title:'−'+(24-i)+' h · '+n});bar.style.height=Math.max(2,n/peak*100)+'%';if(!n)bar.style.opacity='.18';return bar
-   }));
-   dns.append(E('div',{class:'hab-metrics'},[design.metric(tr('Queries'),total),design.metric('NX',hits),design.metric(tr('Estimated'),(100*hits/total).toFixed(1)+'%')]),chart,
-    row('−24 h','0 h'),E('strong',{},tr('Top domains')));
-   for(const [,name,count] of rows.filter(a=>a[0]==='top'))dns.append(row(name,count));
-   dnsNote.textContent='NX ≈ '+tr('Blocked')+' · '+tr('Last update')+' '+new Date(end*1000).toLocaleString()
-  }
- }catch(e){dnsNote.textContent=e.message;recover.disabled=true}finally{reading=false}
+ }catch(e){backupSize.textContent=tr('Unavailable');backupAt.textContent='';recover.disabled=true}finally{reading=false}
 }
-const activity=box('Activity log',[history,design.button('Log View ›',()=>go('more/logread'))]);
 const profileState=result[4]||{};
 const profileButtons=[],currentProfile=E('small'),profileLabel=E('span',{class:'hab-profile-tag'});
 let profileBusy=false;
@@ -138,7 +111,7 @@ for(const [k,mask] of [['basic','1000'],['balanced','1110'],['strict','1111']]){
  b.dataset.key=k;b.dataset.count=design.entries(profileState[k]||mask);profileButtons.push(b)
 }
 profileDisplay();
-const profile=box('Protection profile',[E('div',{class:'hab-options'},profileButtons),currentProfile,design.button(tr('Blocked Services')+' ›',()=>go('block'))]);
+const profile=box('Protection profile',[E('div',{class:'hab-options'},profileButtons),currentProfile]);
 const feedBox=box('Feed health',[health,healthNote,design.button(tr('Manage feeds'),()=>{if(panel.hidden)feedTile.click();panel.scrollIntoView({block:'nearest'})})]);
 let previousRun='';
 function renderStatus(info,active,phase){
@@ -203,7 +176,7 @@ power.onchange=async()=>{
 };
 updatePower('');
 
-const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.2')]),reload]),powerRow,powerNote,row(status,profileLabel),row(detail,last)]);
+const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.3')]),reload]),powerRow,powerNote,row(status,profileLabel),row(detail,last)]);
 
 let feeds={};
 for(const text of result.slice(0,2)){
@@ -314,18 +287,12 @@ poll.add(() => L.resolveDefault(fs.read_direct('/var/run/adb_runtime.json'), '')
 		[_('System Info'), info?.system_info]
 	];
 	runtime.replaceChildren(...rows.flatMap(([label, value]) => [E('dt', {}, label), E('dd', {}, value || '—')]));
- suspend.textContent=phase==='paused'?tr('Resume'):tr('Suspend');
- suspend.disabled=!writable||!powered||!['enabled','paused'].includes(phase)||switching;
 }), 2);
 
  runtimePanel.className='hab-box';
- const suspend=writeBtn('Suspend',async()=>fs.exec_direct('/etc/init.d/adblock',[status.dataset.phase==='paused'?'resume':'suspend']));
- suspend.disabled=true;
- const controlCard=box('Controls',[E('div',{class:'hab-actions'},[suspend,design.button(tr('Settings')+' ›',()=>go('settings'))])]);
 const dashboard=E('div',{class:'hab-dashboard'},[
 	 E('div',{class:'hab-stack'},[summary,stats,profile]),
-	 E('div',{class:'hab-stack'},[feedBox,panel,recovery]),
-	 E('div',{class:'hab-stack'},[graph,activity,runtimePanel,controlCard])
+	 E('div',{class:'hab-stack'},[feedBox,panel,recovery,runtimePanel])
 	]);
 	return design.page(tr('Overview'),[dashboard]);
 },handleSaveApply:null,handleSave:null,handleReset:null});

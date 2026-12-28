@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.5.3 — Compact Overview (test build)
+
+- Remove the Blocked Services shortcut from Protection profile and remove DNS statistics, Activity log and Controls from Overview.
+- Keep Advanced information and Appearance. Use two columns on wide screens to avoid an empty column.
+- Preserve the main navigation, reporting, service configuration and recovery behavior.
+
 ## v4.5.2 — Overview power switch and Settings (test build)
 
 - Place Enable Adblock on Overview with confirmation before switching off. Preserve feeds, profiles, domain lists and service rules. A failed restart request rolls back the power option.

@@ -95,10 +95,10 @@ return baseclass.extend({
 		const page = E('section', { class: 'hab', 'data-theme': theme });
 		if(!document.documentElement.hasAttribute('data-darkmode') && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 			page.dataset.dark='true';
-		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=452' }),
+		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=453' }),
 			E('header', { class: 'hab-heading' }, [E('h2', {}, title)]), ...children);
 		if (page.querySelector('.hab-hero')) {
-			page.append(appearance(page), E('footer',{class:'hab-credit'},'Hornet Adblock Mod  •  v4.5.2  •  H-Rifki'));
+			page.append(appearance(page), E('footer',{class:'hab-credit'},'Hornet Adblock Mod  •  v4.5.3  •  H-Rifki'));
 		}
 		return page;
 	},
