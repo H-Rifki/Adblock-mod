@@ -179,6 +179,18 @@ with sync_playwright() as p:
     page.get_by_text('Schedules',exact=True).click()
     assert 'Sun Mon Wed Fri' in page.locator('.hab-schedule-rule').first.inner_text()
     assert 'Tue Thu Sat' in page.locator('.hab-schedule-rule').last.inner_text()
+    page.get_by_label('24 Hours').check()
+    assert page.get_by_label('Start',exact=True).is_disabled()
+    page.get_by_text('Add schedule',exact=True).click()
+    assert '24 Hours' in page.locator('.hab-schedule-rule').last.inner_text()
+    level=page.locator('select[aria-label="Telegram blocking"]')
+    assert level.input_value()=='enhanced'
+    level.select_option('strict')
+    page.evaluate("uci.set=(p,s,k,v)=>{if(k==='adb_schedule')savedRules=v.slice();else window.savedMode=v}")
+    page.once('dialog',lambda d:d.accept())
+    page.locator('.hab-clock').get_by_text('Save changes',exact=True).click()
+    page.wait_for_function("window.savedMode==='strict'")
+    assert page.evaluate("savedRules[2]")=='youtube:01234:0:1440'
     sheet.evaluate('el=>el.remove()')
     print('Saved day selection round trip OK')
     page.evaluate('() => { window.checker=(function(){'+Path('src/checker.js').read_text()+'})();document.body.replaceChildren(checker.render()) }')

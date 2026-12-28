@@ -79,13 +79,35 @@ function workspace(services,state,loaded){
   const time=v=>String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
   const rules=L.toArray(uci.get('adblock','global','adb_schedule')).slice();
   const list=E('div'),note=E('p',{role:'status'});
+  const full=E('input',{type:'checkbox',class:'hab-switch','aria-label':tr('24 Hours')});
+  const mode=E('select',{'aria-label':tr('Telegram blocking')},[
+   E('option',{value:'standard'},'Standard · DNS'),
+   E('option',{value:'enhanced'},'Enhanced · DNS + IPv4 / IPv6'),
+   E('option',{value:'strict'},'Strict · Enhanced + conntrack')
+  ]);
+  let configured=uci.get('adblock','global','adb_telegram');
+  mode.value=['standard','enhanced','strict'].includes(configured)?configured:'enhanced';
+  configured=mode.value;
+  const live=E('small',{role:'status'});
+  function showStatus(s){
+   const labels={inactive:'Inactive',standard:'DNS only',enhanced:'IPv4 + IPv6 active',strict:'IPv4 + IPv6 active · session cleanup requested',limited:'IPv4 + IPv6 active · conntrack unavailable',unavailable:'nft unavailable',failed:'Rule installation failed',cleanup_failed:'Rule removal failed',missing:'Rules missing'};
+   live.textContent='Telegram · '+tr('Firewall')+' · '+tr(labels[s.telegram_firewall]||'Unavailable')+
+    ' / '+tr('DNS schedule')+' · '+tr(s.telegram_dns||'unknown');
+  }
+  showStatus(state);
+  const refresh=design.button(tr('Refresh status'),async()=>{
+   refresh.disabled=true;
+   try{showStatus(await getState())}catch(e){live.textContent=e.message}finally{refresh.disabled=false}
+  });
+  mode.onchange=()=>{dirty=true;note.textContent=tr('Unsaved changes');draw()};
+  full.onchange=()=>{start.disabled=end.disabled=full.checked||add.disabled};
   const valid=r=>{
    const [id,d,a,b]=r.split(':');
-   return /^[a-z0-9_-]+:[0-6]{1,7}:\d{1,4}:\d{1,4}$/.test(r)&&choices.some(s=>s.id===id)&&+a<1440&&+b<1440&&+a!==+b;
+   return /^[a-z0-9_-]+:[0-6]{1,7}:\d{1,4}:\d{1,4}$/.test(r)&&choices.some(s=>s.id===id)&&+a<1440&&(+b<1440||(+a===0&&+b===1440))&&+a!==+b;
   };
   const add=design.button(tr('Add schedule'),()=>{
    const d=days.map((b,i)=>b.getAttribute('aria-pressed')==='true'?i:'').join('');
-   const r=[service.value,d,minutes(start.value),minutes(end.value)].join(':');
+   const r=[service.value,d,full.checked?0:minutes(start.value),full.checked?1440:minutes(end.value)].join(':');
    if(!valid(r)||rules.includes(r)){note.textContent=tr('Choose days and different times. Avoid duplicates.');return}
    rules.push(r);dirty=true;note.textContent=tr('Unsaved changes');draw();
   });
@@ -95,14 +117,17 @@ function workspace(services,state,loaded){
    try{
     if(rules.length)uci.set('adblock','global','adb_schedule',rules);
     else uci.unset('adblock','global','adb_schedule');
+    if(mode.value!==configured)uci.set('adblock','global','adb_telegram',mode.value);
     await uci.save();await design.applyChanges(ui);dirty=false;
+    configured=mode.value;
     if(uci.get('adblock','global','adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
-    note.textContent=tr('Saved');
+    note.textContent=tr('Saved');refresh.click();
    }catch(e){note.textContent=e.message}finally{busy=false;counts();draw()}
   },true);
   function draw(){
    add.disabled=busy||!L.hasViewPermission();save.disabled=add.disabled||!dirty;
-   for(const control of [service,start,end,...days])control.disabled=add.disabled;
+   for(const control of [service,mode,full,...days])control.disabled=add.disabled;
+   full.onchange();
    list.replaceChildren(...rules.map((r,i)=>{
     const [id,d,a,b]=r.split(':');
     const remove=design.button(tr('Remove'),()=>{rules.splice(i,1);dirty=true;note.textContent=tr('Unsaved changes');draw()});
@@ -110,14 +135,18 @@ function workspace(services,state,loaded){
     const label=valid(r)?[
      E('strong',{},choices.find(s=>s.id===id).name),
      E('small',{},[...d].map(n=>days[n].textContent).join(' ')),
-     E('small',{},time(a)+' – '+time(b)+(+a>+b?' (+1)':''))
+     E('small',{},+b===1440?tr('24 Hours'):time(a)+' – '+time(b)+(+a>+b?' (+1)':''))
     ]:r;
     return E('div',{class:'hab-row hab-schedule-rule'},[E('span',{},label),remove]);
    }));
   }
   panel.append(E('section',{class:'hab-box hab-clock'},[E('h3',{},tr('Scheduled blocking')),
    E('p',{},tr('Router time. Manual blocks stay active outside schedules.')),service,E('div',{class:'hab-days'},days),
-   E('div',{class:'hab-quick'},[E('label',{},[tr('Start'),start]),E('label',{},[tr('End'),end])]),add,list,note,save]));
+   E('label',{class:'hab-row'},[tr('24 Hours'),full]),
+   E('div',{class:'hab-quick'},[E('label',{},[tr('Start'),start]),E('label',{},[tr('End'),end])]),add,list,
+   E('h3',{},tr('Telegram blocking')),mode,
+   E('small',{},tr('Manual and scheduled Telegram blocks apply to all routed devices. Strict attempts to clear existing Telegram connections. Other services use DNS only.')),
+   live,refresh,note,save]));
   draw();
  }
  function editor(index){

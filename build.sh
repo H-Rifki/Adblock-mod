@@ -5,9 +5,9 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.6.0-rc2
-ipkv=4.6.0~rc2
-apkv=4.6.0_rc2
+v=4.6.0-rc3
+ipkv=4.6.0~rc3
+apkv=4.6.0_rc3
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -40,6 +40,10 @@ for hook in ctrl/postinst post-install post-upgrade; do
  cat patched > "$hook"
  grep -q hornet-block.selection "$hook"
 done
+for hook in ctrl/prerm pre-deinstall; do
+ sed -i '1a if [ -z "$IPKG_INSTROOT" ] \&\& [ -x /usr/libexec/hornet-telegram ]; then rm -f /var/run/hornet-clock.enabled; /usr/libexec/hornet-telegram clear || :; fi' "$hook"
+done
+install -m755 "$src/telegram.sh" data/usr/libexec/hornet-telegram
 install -m755 "$src/clock.sh" data/usr/libexec/hornet-clock
 res=data/www/luci-static/resources
 install -m755 "$src/hornet.adblock" data/usr/libexec/rpcd/
@@ -61,6 +65,7 @@ pack -C data . > data.tar.gz
 pack ./control.tar.gz ./data.tar.gz ./debian-binary > "$out/Adblock-mod-$v.ipk"
 cp -a base/lib/apk data/lib/
 echo /usr/share/hornet-adblock/groups.awk >> data/lib/apk/packages/hornet-adblock.list
+echo /usr/libexec/hornet-telegram >> data/lib/apk/packages/hornet-adblock.list
 echo /usr/libexec/hornet-clock >> data/lib/apk/packages/hornet-adblock.list
 echo /www/luci-static/resources/view/adblock/checker.js >> data/lib/apk/packages/hornet-adblock.list
 echo /www/luci-static/resources/view/adblock/settings.js >> data/lib/apk/packages/hornet-adblock.list

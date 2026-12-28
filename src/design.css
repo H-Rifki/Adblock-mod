@@ -363,3 +363,8 @@
 .hab .hab-clock .hab-schedule-rule{margin:8px 0;padding:10px 0}
 .hab .hab-clock .hab-schedule-rule small{display:block;margin-top:4px;font-variant-numeric:tabular-nums}
 .hab .hab-clock p[role=status]:not(:empty){margin:10px 0;color:var(--warn)}
+
+.hab .hab-clock input.hab-switch{width:2.65rem;flex:none;margin:0}
+.hab .hab-clock h3:not(:first-child){margin-top:18px;padding-top:14px;border-top:1px solid var(--hab-line)}
+.hab .hab-clock>small{display:block;margin:10px 0;line-height:1.5;overflow-wrap:anywhere}
+.hab .hab-clock>select{max-width:100%;text-overflow:ellipsis}

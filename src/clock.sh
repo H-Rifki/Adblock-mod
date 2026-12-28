@@ -3,7 +3,7 @@
 active_services() {
  awk -F: -v day="$1" -v hour="$2" -v minute="$3" '
  BEGIN { now=hour*60+minute; prev=(day+6)%7 }
- NF==4 && $1~/^[a-z0-9_-]+$/ && $2~/^[0-6]+$/ && $3~/^[0-9]+$/ && $4~/^[0-9]+$/ && $3<1440 && $4<1440 {
+ NF==4 && $1~/^[a-z0-9_-]+$/ && $2~/^[0-6]+$/ && $3~/^[0-9]+$/ && $4~/^[0-9]+$/ && $3<1440 && ($4<1440 || ($3==0 && $4==1440)) {
    if (($3<$4 && index($2,day) && now>=$3 && now<$4) ||
        ($3>$4 && ((index($2,day) && now>=$3) || (index($2,prev) && now<$4)))) print $1
  }' | sort -u
@@ -17,7 +17,10 @@ case "$1" in
  watch) ;;
  *) exit 1;;
 esac
-while sleep 30; do
+while [ -f /var/run/hornet-clock.enabled ]; do
+ /usr/libexec/hornet-telegram sync "$(current)"
+ sleep 15 || exit 0
+ [ -f /var/run/hornet-clock.enabled ] || exit 0
  [ ! -s /var/run/adblock.pid ] || continue
  [ "$(uci -q get adblock.global.adb_enabled)" = 1 ] || continue
  [ "$(jsonfilter -i /var/run/adb_runtime.json -e '@.adblock_status' 2>/dev/null)" = enabled ] || continue
@@ -29,5 +32,4 @@ while sleep 30; do
   [ $(( $(date +%s) - stamp )) -ge $((hours*3600)) ] || continue
  fi
  /etc/init.d/adblock reload
- sleep 60
 done
