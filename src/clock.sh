@@ -20,6 +20,7 @@ esac
 while [ -f /var/run/hornet-clock.enabled ]; do
  active=$(current)
  /usr/libexec/hornet-telegram sync "$active"
+ if [ "$(uci -q get adblock.global.adb_video)" = 1 ] || [ -d /var/run/hornet-video ]; then /usr/libexec/hornet-video sync "$active"; fi
  if [ -s /var/run/hornet-ipguard/ids ]; then /usr/libexec/hornet-ipguard sync "$active"; fi
  sleep 15 || exit 0
  [ -f /var/run/hornet-clock.enabled ] || exit 0

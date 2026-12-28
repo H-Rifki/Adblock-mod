@@ -68,6 +68,9 @@ get_state() {
 	if [ -x /usr/libexec/hornet-telegram ]; then
 		json_add_string telegram_firewall "$(/usr/libexec/hornet-telegram status)"
 		json_add_string applied_manual "$(cat /var/run/hornet-manual 2>/dev/null)"
+		if [ -s /var/run/hornet-video/next ] && [ "$(cat /var/run/hornet-video/next)" -gt "$(($(date +%s)-300))" ]; then
+			json_add_string video_hits "$(nft list chain inet hornet_video clients 2>/dev/null | awk '/ counter packets .* drop/ {n++; hits+=$6} END{if(n==4)print hits+0}')"
+		fi
 		if [ -s /var/run/hornet-ipguard/ids ] && chain="$(nft list chain inet hornet_services clients 2>/dev/null)"; then
 			json_add_string learning "$(cat /var/run/hornet-ipguard/ids)"
 			local stats

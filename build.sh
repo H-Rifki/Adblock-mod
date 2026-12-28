@@ -5,9 +5,9 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.6.0-rc6
-ipkv=4.6.0~rc6
-apkv=4.6.0_rc6
+v=4.6.0-rc7
+ipkv=4.6.0~rc7
+apkv=4.6.0_rc7
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -41,12 +41,13 @@ for hook in ctrl/postinst post-install post-upgrade; do
  grep -q hornet-block.selection "$hook"
 done
 for hook in ctrl/prerm pre-deinstall; do
- sed -i '1a if [ -z "$IPKG_INSTROOT" ] \&\& [ -x /usr/libexec/hornet-telegram ]; then rm -f /var/run/hornet-clock.enabled; /usr/libexec/hornet-telegram clear || :; /usr/libexec/hornet-ipguard clear || :; fi' "$hook"
+ sed -i '1a if [ -z "$IPKG_INSTROOT" ] \&\& [ -x /usr/libexec/hornet-telegram ]; then rm -f /var/run/hornet-clock.enabled; /usr/libexec/hornet-telegram clear || :; /usr/libexec/hornet-ipguard clear || :; /usr/libexec/hornet-video clear || :; fi' "$hook"
 done
 # TikTok-specific suffixes only. Do not block entire CDN providers.
 catalog=data/usr/share/hornet-adblock/services.tsv
-awk -F '\t' 'BEGIN{OFS=FS} $1=="tiktok"{$4=$4" tik-tokapi.com tiktok-minis.com tiktok-row.net tiktokcdn-us.com.edgesuite.net tiktokcdn.com.akamaized.net tiktokcdn.com.edgesuite.net tiktokd.net tiktokd.org tiktokeu-cdn.com tiktokglobalshopv.com tiktokminis.us tiktokshop.com tiktokstaticb.com tiktokv.com.edgekey.net tiktokv.com.edgesuite.net tiktokv.us tiktokvapp.com tiktokw.eu tiktokw.us ttcdn-us.com ttoverseaus.net ttwstatic.com"}1' "$catalog" > catalog.tmp
+awk -F '\t' 'BEGIN{OFS=FS} $1=="tiktok"{$4=$4" tik-tokapi.com tiktok-minis.com tiktok-row.net tiktokcdn-us.com.edgesuite.net tiktokcdn.com.akamaized.net tiktokcdn.com.edgesuite.net tiktokd.net tiktokd.org tiktokeu-cdn.com tiktokglobalshopv.com tiktokminis.us tiktokshop.com tiktokstaticb.com tiktokv.com.edgekey.net tiktokv.com.edgesuite.net tiktokv.us tiktokvapp.com tiktokw.eu tiktokw.us ttcdn-us.com ttoverseaus.net ttwstatic.com tiktokcdn.liveplay.myqcloud.com tiktokcdn.com.liveplay.myqcloud.com tiktokcdn.com.queniuaa.com"}1' "$catalog" > catalog.tmp
 cat catalog.tmp > "$catalog"
+install -m755 "$src/tiktok.sh" data/usr/libexec/hornet-video
 install -m755 "$src/ipguard.sh" data/usr/libexec/hornet-ipguard
 install -m755 "$src/telegram.sh" data/usr/libexec/hornet-telegram
 install -m755 "$src/clock.sh" data/usr/libexec/hornet-clock
@@ -70,6 +71,7 @@ pack -C data . > data.tar.gz
 pack ./control.tar.gz ./data.tar.gz ./debian-binary > "$out/Adblock-mod-$v.ipk"
 cp -a base/lib/apk data/lib/
 echo /usr/share/hornet-adblock/groups.awk >> data/lib/apk/packages/hornet-adblock.list
+echo /usr/libexec/hornet-video >> data/lib/apk/packages/hornet-adblock.list
 echo /usr/libexec/hornet-ipguard >> data/lib/apk/packages/hornet-adblock.list
 echo /usr/libexec/hornet-telegram >> data/lib/apk/packages/hornet-adblock.list
 echo /usr/libexec/hornet-clock >> data/lib/apk/packages/hornet-adblock.list

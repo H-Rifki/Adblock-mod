@@ -281,4 +281,29 @@ with sync_playwright() as p:
     page.locator('.hab-auto select').last.select_option('strict')
     assert page.evaluate('prefs.adb_telegram')=='strict'
     print('Services IP controls, cancellation, reload, scheduled status and drops OK')
+    page.evaluate("""()=>{
+      window.snap={filter_status:'enabled',applied_manual:'tiktok',adblock_enabled:true,video_hits:'4'};
+      window.rpc.declare=spec=>async()=>spec.method==='get'?{...snap}:{saved:true};
+      window.setInterval=fn=>{window.tick=fn;return 77};
+    }""")
+    page.evaluate('() => { window.block=(function(){'+Path('src/block.js').read_text()+'})(); }')
+    page.evaluate("""()=>{
+      const services=['telegram','tiktok','reddit'].map(id=>({id,name:id,category:'stream',enabled:id==='tiktok'}));
+      document.body.replaceChildren(block.render({services,...snap}));
+    }""")
+    rows=page.locator('.hab-services .hab-row')
+    for value in ['tiktok telegram','tiktok']:
+        rows.filter(has_text='telegram').locator('input').click()
+        page.evaluate("async()=>{snap.filter_status='running';snap.applied_manual='';await tick()}")
+        assert rows.filter(has_text='Pending').count()==1
+        assert 'Pending' in rows.filter(has_text='telegram').inner_text()
+        assert '4 drops' in rows.filter(has_text='tiktok').inner_text()
+        assert 'Allowed' in rows.filter(has_text='reddit').inner_text()
+        page.evaluate("async value=>{snap.filter_status='enabled';snap.applied_manual=value;await tick()}",value)
+        assert rows.filter(has_text='Pending').count()==0
+    page.locator('.hab-auto summary').click()
+    page.locator('.hab-auto select').first.select_option('tiktok')
+    page.locator('.hab-auto button').click()
+    assert page.evaluate('prefs.adb_video')=='1'
+    print('PASS isolated Pending on block/unblock and Video + LIVE toggle')
     browser.close()
