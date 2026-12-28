@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc6 — Manual service controls
+
+- Manage automatic IP learning individually or together from Services. Change Telegram mode directly here too.
+- Show scheduled blocks and live IPv4/IPv6 drop counts for learned rules.
+- Test manual removal during a schedule and mobile settings changes with simulated dependencies.
+
 ## v4.6.0-rc5 — Service filtering test build
 
 - Extend TikTok video, LIVE and delivery domains. Reuse matching feed caches when service selections change.
