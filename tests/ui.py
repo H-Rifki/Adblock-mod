@@ -252,10 +252,24 @@ with sync_playwright() as p:
     assert 'Blocklist match' in page.locator('[role=status]').inner_text()
     print('Schedule editor and Domain Checker OK')
     page.evaluate("""()=>{
+        window.writeGuard=async(id,on)=>{
+          if(id.startsWith('learn:')){
+            const keys=id==='learn:all'?['tiktok','youtube']:[id.slice(6)];
+            const list=new Set(prefs.adb_ipguard||[]);
+            for(const key of keys)if(on)list.add(key);else list.delete(key);
+            if(list.size)prefs.adb_ipguard=[...list];else delete prefs.adb_ipguard;
+          }else if(id===':video')prefs.adb_video=on?'1':'0';
+          else if(id.startsWith('mode:'))prefs.adb_telegram=id.slice(5);
+          return {saved:true}
+        };
+        window.rpc.declare=spec=>spec.method==='set'?writeGuard:async()=>({});
         window.prefs={adb_enabled:'1'};
-        window.uci={get:(p,s,k)=>prefs[k],set:(p,s,k,v)=>prefs[k]=v,unset:(p,s,k)=>delete prefs[k],save:async()=>{}};
+        window.uci={unload:()=>{},load:async()=>{},get:(p,s,k)=>prefs[k],set:(p,s,k,v)=>prefs[k]=v,unset:(p,s,k)=>delete prefs[k],save:async()=>{}};
         window.ui={changes:{apply:()=>document.dispatchEvent(new Event('uci-applied'))}};
-        window.fs.exec_direct=async()=>{window.didReload=true};
+        window.applied=0;ui.changes.apply=()=>{applied++};
+    }""")
+    page.evaluate('() => { window.block=(function(){'+Path('src/block.js').read_text()+'})(); }')
+    page.evaluate("""()=>{
         const services=['tiktok','youtube','telegram'].map(id=>({id,name:id,category:'stream',enabled:id==='tiktok'}));
         document.body.replaceChildren(block.render({services,adblock_enabled:true,filter_status:'enabled',applied_manual:'tiktok',guarding:'tiktok',drops:'tiktok=8',applied_schedule:'youtube'}));
     }""")
@@ -271,7 +285,12 @@ with sync_playwright() as p:
     page.on('dialog',lambda d:d.accept())
     enable.click()
     assert page.evaluate('prefs.adb_ipguard')==['tiktok']
-    assert page.evaluate('didReload')
+    assert picker.input_value()=='tiktok'
+    enable.click()
+    assert not enable.is_checked() and picker.input_value()=='tiktok'
+    assert page.locator('.hab-auto').evaluate('el=>el.open')
+    assert page.evaluate('applied')==0
+    enable.click()
     picker.select_option('')
     enable.click()
     assert sorted(page.evaluate('prefs.adb_ipguard'))==['tiktok','youtube']
@@ -283,7 +302,7 @@ with sync_playwright() as p:
     print('Services IP controls, cancellation, reload, scheduled status and drops OK')
     page.evaluate("""()=>{
       window.snap={filter_status:'enabled',applied_manual:'tiktok',adblock_enabled:true,video_hits:'4'};
-      window.rpc.declare=spec=>async()=>spec.method==='get'?{...snap}:{saved:true};
+      window.rpc.declare=spec=>spec.method==='get'?async()=>({...snap}):writeGuard;
       window.setInterval=fn=>{window.tick=fn;return 77};
     }""")
     page.evaluate('() => { window.block=(function(){'+Path('src/block.js').read_text()+'})(); }')

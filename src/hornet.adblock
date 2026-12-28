@@ -68,6 +68,7 @@ get_state() {
 	if [ -x /usr/libexec/hornet-telegram ]; then
 		json_add_string telegram_firewall "$(/usr/libexec/hornet-telegram status)"
 		json_add_string applied_manual "$(cat /var/run/hornet-manual 2>/dev/null)"
+		json_add_string video_status "$(cat /var/run/hornet-video/status 2>/dev/null)"
 		if [ -s /var/run/hornet-video/next ] && [ "$(cat /var/run/hornet-video/next)" -gt "$(($(date +%s)-300))" ]; then
 			json_add_string video_hits "$(nft list chain inet hornet_video clients 2>/dev/null | awk '/ counter packets .* drop/ {n++; hits+=$6} END{if(n==4)print hits+0}')"
 		fi
@@ -135,7 +136,7 @@ set_state() (
 	json_get_var id id
 	case "$enabled" in 0|1) ;; *) error_reply invalid; return;; esac
 	case "$id" in
-		all|ads|:power) ;;
+		all|ads|:power|:video|learn:*|mode:standard|mode:enhanced|mode:strict) ;;
 		profile:basic:[01][01][01][01]|profile:balanced:[01][01][01][01]|profile:strict:[01][01][01][01])
 			[ "$enabled" = 1 ] || { error_reply invalid; return; }
 			;;
@@ -172,6 +173,36 @@ set_state() (
 	previous="$(uci -q get adblock.global.adb_enabled)"
 	[ -z "$previous" ] || [ "$previous" = 0 ] || [ "$previous" = 1 ] || { error_reply invalid; return; }
 	directory="$(mktemp -d /etc/adblock/.hornet-block.XXXXXX)" || { error_reply storage; return; }
+	# Commit only this preference, without applying unrelated LuCI changes.
+	case "$id" in
+		:video|learn:*|mode:*)
+			[ -z "$(uci -q changes adblock)" ] || { error_reply busy; return; }
+			case "$id" in
+				:video) printf 'set adblock.global.adb_video=%s\n' "$enabled" >"$directory/commands";;
+				mode:*) printf 'set adblock.global.adb_telegram=%s\n' "${id#mode:}" >"$directory/commands";;
+				learn:*)
+					local key="${id#learn:}" before
+					case "$key" in ''|telegram|*[!a-z0-9_]*) error_reply invalid; return;; esac
+					before="$(uci -q get adblock.global.adb_ipguard)"
+					awk -F '\t' -v key="$key" -v on="$enabled" -v prev="$before" '
+						BEGIN{n=split(prev,a," ");for(i=1;i<=n;i++) keep[a[i]]=1}
+						$1~/^[a-z0-9_]+$/ && $1!="telegram" {
+							if(key=="all" || key==$1){found=1;keep[$1]=on+0}
+							if(keep[$1]) print "add_list adblock.global.adb_ipguard=" $1
+						}
+						END{if(!found)exit 1}' "$catalog" >"$directory/add" || { error_reply invalid; return; }
+					: >"$directory/commands"
+					if [ -n "$before" ]; then echo 'delete adblock.global.adb_ipguard' >>"$directory/commands"; fi
+					cat "$directory/add" >>"$directory/commands";;
+			esac
+			echo 'commit adblock' >>"$directory/commands"
+			uci -q -t "$directory" batch <"$directory/commands" >/dev/null || { error_reply config; return; }
+			json_init
+			json_add_boolean saved 1
+			if [ "$previous" = 1 ] && ! "$init" reload 9>&- >/dev/null 2>&1; then json_add_boolean reload_failed 1; fi
+			json_dump
+			return;;
+	esac
 	# A power request only changes adb_enabled, never the service selection.
 	if [ "$id" = :power ]; then
 		if [ "$previous" != "$enabled" ]; then

@@ -5,7 +5,7 @@ umask 077
 dir=/var/run/hornet-video
 mkdir -p "$dir"
 clear(){
- rm -f "$dir/next" "$dir/retry"
+ rm -f "$dir/next" "$dir/retry" "$dir/status"
  if nft list table inet hornet_video >/dev/null 2>&1; then nft delete table inet hornet_video; fi
 }
 wanted(){
@@ -19,7 +19,9 @@ case "${1:-}" in
  sync) wanted "${2:-}" || { clear;exit; };;
  *) exit 1;;
 esac
-command -v nft >/dev/null || exit 1
+fail(){ echo "$1" >"$dir/status"; logger -t hornet-video "$1" 2>/dev/null || :; exit 1; }
+command -v nft >/dev/null || fail "nft missing"
+command -v nslookup >/dev/null || fail "nslookup missing"
 now=$(date +%s)
 next=$(cat "$dir/next" 2>/dev/null || :)
 case "$next" in ''|*[!0-9]*) ;; *)
@@ -28,11 +30,18 @@ esac
 retry=$(cat "$dir/retry" 2>/dev/null || echo 0)
 if [ "$retry" -gt "$now" ] && [ "$retry" -le $((now+120)) ]; then exit 0; fi
 echo $((now+120)) >"$dir/retry"
-dns=$(awk '$1=="nameserver" && $2~/^[0-9a-fA-F:.]+$/ && $2!~/^(127\.|0\.|::1$|::$)/ {print $2;exit}' /tmp/resolv.conf.d/resolv.conf.auto)
-[ -n "$dns" ] || exit 1
+# Use only resolvers listed by the router. Do not substitute public DNS.
+resolvers=$(
+ for file in /tmp/resolv.conf.d/resolv.conf.auto /tmp/resolv.conf.auto; do
+  if [ -r "$file" ]; then awk '$1=="nameserver" {print $2}' "$file"; fi
+ done | awk '/^[0-9a-fA-F:.]+$/ && /[.:]/ && !/^(127\.|0\.|::1$|::$)/ && !seen[$0]++' | head -n2
+)
+[ -n "$resolvers" ] || fail "WAN DNS unavailable"
+echo "Resolving video hosts" >"$dir/status"
 tmp=$(mktemp -d "$dir/query.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-for host in www.tiktok.com api16-normal-c-useast1a.tiktokv.com api16-normal-c-alisg.tiktokv.com \
+for dns in $resolvers; do
+for host in api16-normal.tiktokv.com pull-hls-l11-gcp01.tiktokcdn.com pull-flv-c58-tt01.tiktokcdn.com www.tiktok.com api16-normal-c-useast1a.tiktokv.com api16-normal-c-alisg.tiktokv.com \
  v16.tiktokcdn.com v19.tiktokcdn.com v16m.tiktokcdn.com v16-webapp-prime.tiktok.com \
  pull-flv-f1-sg01.tiktokcdn.com pull-hls-f11-sg01.tiktokcdn.com pull-flv-l1-sg01.ttlivecdn.com; do
  if command -v timeout >/dev/null; then
@@ -43,11 +52,14 @@ for host in www.tiktok.com api16-normal-c-useast1a.tiktokv.com api16-normal-c-al
 done
 wait
 # Never include the resolver, LAN, multicast or unspecified addresses.
-awk -v resolver="$dns" '
+awk -v servers="$resolvers" '
+ BEGIN {n=split(servers,s,"\n");for(i=1;i<=n;i++)server[s[i]]=1}
  FNR==1 {answer=0}
- /^Name:/ {answer=1}
- answer && /^Address/ && $NF!=resolver {
-  ip=$NF
+ /^[[:space:]]*Name:/ {answer=1}
+ answer && /^Address/ {
+  ip=$2
+  if(ip~/^[0-9]+:$/ && NF>=3)ip=$3
+  if(ip in server)next
   if(ip~/^[23][a-fA-F0-9][a-fA-F0-9][a-fA-F0-9]:[a-fA-F0-9:]+$/ && ip!~/^2001:db8:/) print "6",ip
   if(ip!~/^[0-9.]+$/ || split(ip,a,".")!=4)next
   for(i=1;i<=4;i++)if(a[i]=="" || a[i]>255 || a[i]~/^0[0-9]/)next
@@ -57,7 +69,10 @@ awk -v resolver="$dns" '
    (a[1]==198 && (a[2]==18 || a[2]==19))) next
   print "4",ip
  }' "$tmp"/* | sort -u | head -n 256 >"$tmp/addresses"
-[ -s "$tmp/addresses" ] || exit 1
+[ ! -s "$tmp/addresses" ] || break
+rm -f "$tmp/addresses"
+done
+[ -s "$tmp/addresses" ] || fail "No usable WAN DNS answers"
 {
  if nft list table inet hornet_video >/dev/null 2>&1; then echo 'delete table inet hornet_video'; fi
  echo 'add table inet hornet_video'
@@ -72,6 +87,7 @@ awk -v resolver="$dns" '
  done
 } >"$tmp/batch"
 wanted "$(/usr/libexec/hornet-clock current)" || { clear;exit; }
-nft -f "$tmp/batch"
+nft -f "$tmp/batch" || fail "Firewall rejected IP rules"
+awk '$1==4{a++} $1==6{b++} END{printf "IPv4: %d · IPv6: %d\n",a,b}' "$tmp/addresses" >"$dir/status"
 rm -f "$dir/retry"
 echo $((now+600)) >"$dir/next"

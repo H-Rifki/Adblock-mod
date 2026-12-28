@@ -96,10 +96,10 @@ return baseclass.extend({
 		const page = E('section', { class: 'hab', 'data-theme': theme });
 		if(!document.documentElement.hasAttribute('data-darkmode') && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 			page.dataset.dark='true';
-		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=460rc7' }),
+		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=460rc8' }),
 			E('header', { class: 'hab-heading' }, [E('h2', {}, title)]), ...children);
 		if (page.querySelector('.hab-hero')) {
-			page.append(appearance(page), E('footer',{class:'hab-credit'},['Hornet Adblock Mod  •  v4.6.0-rc7  •  ',E('a',{href:'https://github.com/H-Rifki/Adblock-mod/tree/dev/adblock-v4.6.0-rc7',target:'_blank',rel:'noopener'},'H-Rifki ↗')]));
+			page.append(appearance(page), E('footer',{class:'hab-credit'},['Hornet Adblock Mod  •  v4.6.0-rc8  •  ',E('a',{href:'https://github.com/H-Rifki/Adblock-mod/tree/dev/adblock-v4.6.0-rc8',target:'_blank',rel:'noopener'},'H-Rifki ↗')]));
 		}
 		return page;
 	},

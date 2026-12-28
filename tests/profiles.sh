@@ -86,3 +86,22 @@ test -s manual
 test "$(wc -l < scheduled)" -gt "$(wc -l < manual)"
 sh rpc domains | cmp - manual
 echo 'Scheduled union preserves manual blocks OK'
+cat >>mock <<'SH'
+uci(){
+ case "$*" in
+  *'changes adblock') return 0;;
+  *'get adblock.global.adb_ipguard') echo 'youtube tiktok';;
+  *batch) cat >commands;;
+  *) echo 1;;
+ esac
+}
+SH
+save learn:tiktok 0
+grep -qx 'add_list adblock.global.adb_ipguard=youtube' commands
+if grep -q tiktok commands; then exit 1; fi
+save learn:all 1
+test "$(grep -c '^add_list' commands)" = 144
+call learn:unknown 1 | grep -q 'error invalid'
+save :video 1
+grep -qx 'set adblock.global.adb_video=1' commands
+echo 'Scoped service preferences OK'

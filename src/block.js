@@ -482,8 +482,9 @@ return view.extend({
         const info=E('small',{role:'status'});
         const label=E('label',{class:'hab-switch-label'},[auto,tr('Auto Learn IPs')]);
         const video=E('button',{type:'button',class:'btn'},'');
+        const notice=E('small',{role:'status'});
         const guard=E('details',{class:'hab-auto'},[
-            E('summary',{},tr('Auto Learn IPs')),target,label,tg,info,video,
+            E('summary',{},tr('Auto Learn IPs')),target,label,tg,info,video,notice,
             E('small',{},tr('For manual and scheduled blocks. Learn via router DNS while allowed. Shared IPs may affect other sites. Telegram uses separate firewall modes.'))
         ]);
         function showGuard(){
@@ -501,40 +502,40 @@ return view.extend({
             info.textContent=telegram?(runtime.telegram_firewall||tr('Status unavailable')):
                 !id?chosen.size+' '+tr('selected')+' · '+loaded.size+' '+tr('ready'):
                 id==='tiktok'&&preference('adb_video')==='1'?
-                    (/^\d+$/.test(runtime.video_hits)?tr('Video IP rules loaded'):tr('Video IP filter requested · check status when blocked')):
+                    [loaded.has(id)?tr('Learning ready'):chosen.has(id)?tr('Learning not ready'):tr('Learning off'),
+                    runtime.video_status||tr('Waiting for video rules'),
+                    /^\d+$/.test(runtime.video_hits)?runtime.video_hits+' '+tr('drops'):tr('IP rules not confirmed')].join(' · '):
                 loaded.has(id)?tr('Learning configured'):chosen.has(id)?tr('Pending or nftset unavailable'):tr('DNS only');
         }
-        video.onclick=async()=>{
-            const on=preference('adb_video')!=='1';
-            if(busy||!canWrite||!confirm((on?tr('Query TikTok video and LIVE hosts via WAN DNS while blocked? Shared IPs may affect other sites.'):tr('Disable TikTok Video + LIVE IP filter?'))+' '+tr('Apply all pending settings and reload?')))return;
-            busy=true;update();
+        async function saveGuard(key,on){
+            if(busy||!canWrite)return showGuard();
+            busy=true;
+            const y=guard.getBoundingClientRect().top;
+            update();
+            notice.textContent=tr('Saving…');
             try{
-                uci.set('adblock','global','adb_video',on?'1':'0');
-                await uci.save();await design.applyChanges(ui);
-                if(preference('adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
-                feedback.textContent=tr('Saved. Check rule status below.');
-            }catch(e){feedback.textContent=tr('Apply or reload not confirmed. Check Overview. ')+e.message}
-            finally{busy=false;update()}
-        };
-        async function applyGuard(){
-            const id=target.value, telegram=id==='telegram', chosen=selectedIds(), on=auto.checked, mode=tg.value;
-            if(busy||!canWrite||!confirm((telegram?tr('Change Telegram firewall mode?'):
-                (on?tr('Enable IP learning? Shared IPs may block unrelated sites and use extra memory.'):tr('Remove IP learning for this selection?')))+' '+tr('Apply all pending settings and reload?')))return showGuard();
-            busy=true;update();
-            try{
-                if(telegram)uci.set('adblock','global','adb_telegram',mode);
-                else{
-                    for(const key of id?[id]:ids)if(on)chosen.add(key);else chosen.delete(key);
-                    if(chosen.size)uci.set('adblock','global','adb_ipguard',Array.from(chosen));
-                    else uci.unset('adblock','global','adb_ipguard');
-                }
-                await uci.save();await design.applyChanges(ui);
-                if(preference('adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
-                feedback.textContent=tr('Saved. Check rule status below.');
-            }catch(e){feedback.textContent=tr('Apply or reload not confirmed. Check Overview. ')+e.message}
-            finally{busy=false;update()}
+                const reply=await setState(key,on);
+                if(!reply.saved)throw Error(errors[reply.error]||tr('Could not save the change.'));
+                uci.unload('adblock');
+                await uci.load('adblock');
+                notice.textContent=reply.reload_failed?tr('Saved. Reload failed. Use Reload in Overview.'):tr('Saved');
+            }catch(e){notice.textContent=e.message}
+            finally{
+                busy=false;update();
+                if(guard.open)window.scrollBy(0,guard.getBoundingClientRect().top-y);
+            }
         }
-        target.onchange=showGuard;
+        video.onclick=()=>{
+            const on=preference('adb_video')!=='1';
+            if(on&&!confirm(tr('Query TikTok video and LIVE hosts via WAN DNS while blocked? Shared IPs may affect other sites.')))return;
+            return saveGuard(':video',on);
+        };
+        function applyGuard(){
+            if(target.value==='telegram')return saveGuard('mode:'+tg.value,true);
+            if(auto.checked&&!confirm(tr('Enable IP learning? Shared IPs may block unrelated sites and use extra memory.')))return showGuard();
+            return saveGuard('learn:'+(target.value||'all'),auto.checked);
+        }
+        target.onchange=()=>{notice.textContent='';showGuard()};
         auto.onchange=tg.onchange=applyGuard;
         function renderStatus(item,id){
             const has=k=>(runtime[k]||'').split(/\s+/).includes(id);
