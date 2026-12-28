@@ -1,10 +1,12 @@
-# Adblock-mod 4.5.3 · Test build
+# Adblock-mod 4.5.4 · Test build
 
 ## Testing on OpenWrt
 
 Open **Tools → Adblock Mod → Overview** and use **Enable Adblock**. Confirm OFF to stop filtering for all devices. ON starts the saved configuration. Check the runtime status before assuming that the service is active. If OpenWrt startup is disabled, enable Adblock under System → Startup first. Editing a profile or service while OFF retains the OFF setting.
 
 Open **Settings** beside **Blocked Services** to select General, Additional, Advanced DNS, Advanced Report, Advanced E-Mail or Feed Selection. Use **Save & Restart** when required by a setting. The selector falls back to LuCI tabs on themes with different markup. Open **More** for Custom Feeds, DNS Report or Logs. Update bookmarks for these three pages.
+
+Use the selector next to the protection status to choose Basic, Balanced or Strict. The check mark shows your selection. Entry counts reflect the saved groups for each profile. Confirm before enabling Strict. Choosing a profile while Adblock is OFF keeps filtering off.
 
 **Overview** shows protection, feed health, recovery and advanced information. Use the main Blocked Services tab for service rules and More for DNS Report and Logs. The Controls card has been removed. The Auto recovery panel lets you save or restore feed snapshots and select a retry interval of 15, 30, 60 or 120 seconds. These snapshots do not back up router settings.
 
@@ -53,12 +55,12 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.5.3** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.5.4** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.5.3` | [Adblock-mod-4.5.3.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/e903e3146a424bc78c99acfc9cd570231023da2a/dist/Adblock-mod-4.5.3.apk) |
-| IPK | `4.5.3` | [Adblock-mod-4.5.3.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/e903e3146a424bc78c99acfc9cd570231023da2a/dist/Adblock-mod-4.5.3.ipk) |
+| APK | `4.5.4` | [Adblock-mod-4.5.4.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/99e65f91c6fb8b9de8f89aa20c6b9a5381abfe47/dist/Adblock-mod-4.5.4.apk) |
+| IPK | `4.5.4` | [Adblock-mod-4.5.4.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/99e65f91c6fb8b9de8f89aa20c6b9a5381abfe47/dist/Adblock-mod-4.5.4.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -66,7 +68,7 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.5.3/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.5.4/install.sh) before running it as root.
 
 ```sh
 (
@@ -92,8 +94,8 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.5.3/install.sh'
-    echo 'c8e20e55b6bcc00fe7d6846076cb4400c5374f4439961c406d8b1ed9f1c0605a  '"$d/install.sh" | sha256sum -c -
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.5.4/install.sh'
+    echo 'bdadca7c81173a7dd0a2209aaaa0d233ff13b2c950bf6573ca3b051789c760d4  '"$d/install.sh" | sha256sum -c -
     sh "$d/install.sh"
 )
 ```
@@ -131,10 +133,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.5.3.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/e903e3146a424bc78c99acfc9cd570231023da2a/dist/Adblock-mod-4.5.3.ipk'
-    printf '%s  %s\n' '42266fd63fe1525b7e99698413a5421a9acd937802aca61604d520dc561b2011' 'Adblock-mod-4.5.3.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.5.4.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/99e65f91c6fb8b9de8f89aa20c6b9a5381abfe47/dist/Adblock-mod-4.5.4.ipk'
+    printf '%s  %s\n' 'c65136074b14a509954b50ce4ae9d036ad0a0069443dbedd7958d7955a1cd53c' 'Adblock-mod-4.5.4.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.5.3.ipk"
+    opkg install "./Adblock-mod-4.5.4.ipk"
 )
 ```
 
@@ -165,10 +167,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.5.3.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/e903e3146a424bc78c99acfc9cd570231023da2a/dist/Adblock-mod-4.5.3.apk'
-    printf '%s  %s\n' '2b191ccbace3eeae776f52fd287880833224398c776f74fe33df7f69adf4287e' 'Adblock-mod-4.5.3.apk' | sha256sum -c -
+    download 'Adblock-mod-4.5.4.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/99e65f91c6fb8b9de8f89aa20c6b9a5381abfe47/dist/Adblock-mod-4.5.4.apk'
+    printf '%s  %s\n' '20fe24702d7932dafc531c01b989a1a54980e80ea7cc3a66f0b2e3732115b775' 'Adblock-mod-4.5.4.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.5.3.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.5.4.apk"
 )
 ```
 
@@ -186,4 +188,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.5.3` and attach `Adblock-mod-4.5.3.apk`, `Adblock-mod-4.5.3.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.5.4` and attach `Adblock-mod-4.5.4.apk`, `Adblock-mod-4.5.4.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
