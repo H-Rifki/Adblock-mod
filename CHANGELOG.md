@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc10 — Learned reply filtering and diagnostics
+
+- Check public reply source addresses against active learned IP sets before exempting local destinations. Leave router offloading settings untouched.
+- Show learned and video packet counters together. Add a read-only IPv4 SSH client check with aggregate counts only.
+- Simulated DNS, firewall, conntrack, BusyBox and UI checks passed. Hardware playback is unverified. Shared addresses may affect unrelated services.
+
 ## v4.6.0-rc9 — Video filter startup
 
 - Apply video filtering after DNS loads even if the watcher is missing. Change the watcher command on upgrade and record its heartbeat.
