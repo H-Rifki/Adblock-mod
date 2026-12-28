@@ -2,6 +2,13 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.5.5 — Feed protection and scheduling (test build)
+
+- Added a feed-size guard, serial processing on low-memory routers, per-feed counts and a recent update history.
+- Added Domain Checker, overnight service schedules and optional periodic updates.
+- Added preference transfer for recovery and update options. Kept existing profile and domain editors.
+- Tested both package builds, simulated feed recovery, mobile views and schedule logic. Hardware validation is pending.
+
 ## v4.5.4 — Inline profile selector (test build)
 
 - Replace the Overview profile card with a dropdown beside the protection status.
