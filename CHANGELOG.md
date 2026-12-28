@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc3 — Telegram filtering
+
+- Existing Telegram selections default to Enhanced for all forwarded clients. Standard retains DNS only. Strict also requests destination-specific conntrack cleanup.
+- Added firewall status, periodic rule reconciliation and a 24 Hours schedule option. Existing start/end times remain unchanged.
+- Tested the interface, packaged scripts and simulated firewall lifecycle. Real nftables and device validation are pending.
+
 ## v4.6.0-rc2 — Visible selections
 
 - Isolated active tabs and schedule day buttons from the generic theme skin. Selected days show a check mark.

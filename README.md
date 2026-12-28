@@ -1,4 +1,4 @@
-# Adblock-mod 4.6.0-rc2 · Test build
+# Adblock-mod 4.6.0-rc3 · Test build
 
 [Install over SSH](#install-over-ssh) · [Changes](CHANGELOG.md)
 
@@ -7,6 +7,24 @@
 Back up /etc/config/adblock and /etc/adblock off the router. This test build has been exercised with simulated LuCI and OpenWrt services. Real hardware, procd scheduling and upgrade paths still require verification. The APK is unsigned. The installer verifies the package SHA-256 before installation.
 
 **Xiaomi Mi Router 4A Gigabit and other 128 MB routers** require a compatible OpenWrt installation with LuCI, package dependencies and sufficient free space. Do not run this installer on stock MiWiFi. Check with `ubus call system board`, `free` and `df -h /overlay`. The package uses one feed worker on devices reporting at most 128 MiB. Before enabling filtering, deselect OISD Big and other large feeds under Settings → Feed Selection. Start with Basic and a small feed. Basic changes only the built-in groups. Leave DNS reporting off. Persistent snapshots require more than 8 MiB left over after the new file. Verify memory and DNS responses after a reload and reboot.
+
+## Telegram firewall in 4.6.0 RC3
+
+**Before upgrading** — A current Telegram block (manual or scheduled) now defaults to Enhanced on all devices routed through this router. This also affects sites and services hosted on the same prefixes. To retain DNS-only behavior before installation, run `uci set adblock.global.adb_telegram=standard && uci commit adblock` after saving any pending Adblock edits. No other services get IP rules.
+
+Under **Blocked Services → Schedules → Telegram blocking**, pick a mode and save. The setting applies to manual blocks too.
+
+- Standard uses DNS only.
+- Enhanced also uses nftables to drop forwarded traffic to and from the [published Telegram networks](https://core.telegram.org/resources/cidr.txt). The list is bundled with this build. Use Refresh status to check the chain after a change.
+- Strict adds a best-effort attempt to remove matching destination flows using the optional conntrack command on activation. This can affect matching router-originated sessions. Without conntrack the IP rules still work. Offloaded sessions may persist.
+
+For full days, replace an old 00:00–23:59 rule with a **24 Hours** rule for the desired days, then Add schedule and Save changes. A manual block still applies after the schedule ends. Firewall checks run approximately every 15 seconds. DNS refresh can take longer.
+
+### Hardware verification
+
+The automated firewall tests use stubs. Native kernel enforcement and offload behavior are unverified. Test on a noncritical router. Check a new Telegram message with mobile data, proxies and VPN off. Reconnect Wi-Fi and look for increasing drop counters with `nft list table inet hornet_telegram`. Notifications through Google push, proxies and other routes can still work. Confirm that removing all Telegram rules restores access and the table disappears. Verify again after reboot.
+
+To revert IP blocking choose Standard and save. If LuCI is inaccessible, run `uci set adblock.global.adb_telegram=standard && uci commit adblock && /usr/libexec/hornet-telegram clear`. This keeps DNS selection intact.
 
 ## New in 4.6.0 RC2
 
@@ -91,12 +109,12 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.6.0-rc2** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.6.0-rc3** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.6.0_rc2` | [Adblock-mod-4.6.0-rc2.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.apk) |
-| IPK | `4.6.0~rc2` | [Adblock-mod-4.6.0-rc2.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.ipk) |
+| APK | `4.6.0_rc3` | [Adblock-mod-4.6.0-rc3.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/7b5b705c60653d9ecc221074865063677e5ba6af/dist/Adblock-mod-4.6.0-rc3.apk) |
+| IPK | `4.6.0~rc3` | [Adblock-mod-4.6.0-rc3.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/7b5b705c60653d9ecc221074865063677e5ba6af/dist/Adblock-mod-4.6.0-rc3.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -104,7 +122,7 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc2/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc3/install.sh) before running it as root.
 
 ```sh
 (
@@ -130,8 +148,8 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc2/install.sh'
-    echo '1a678e97c4d4b1c0dcfc76b3f9e2a503d0095548c845920f1afa3311b4517aee  '"$d/install.sh" | sha256sum -c -
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc3/install.sh'
+    echo '267b85cb5207896153c953e85f47598d1098bbd55bec454c1f2bbb595a6b2cf2  '"$d/install.sh" | sha256sum -c -
     sh "$d/install.sh"
 )
 ```
@@ -169,10 +187,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.6.0-rc2.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.ipk'
-    printf '%s  %s\n' 'f50d73218975c982da3f6470fbbb27ded8b9142b41fb67dcab3cd1706303c36b' 'Adblock-mod-4.6.0-rc2.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc3.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/7b5b705c60653d9ecc221074865063677e5ba6af/dist/Adblock-mod-4.6.0-rc3.ipk'
+    printf '%s  %s\n' 'e38fa0285eabee2c1ddadd6148bf7f031b2384d8378b0889112e51e9da356a92' 'Adblock-mod-4.6.0-rc3.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.6.0-rc2.ipk"
+    opkg install "./Adblock-mod-4.6.0-rc3.ipk"
 )
 ```
 
@@ -203,10 +221,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.6.0-rc2.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/96ce6fd13796854410a7bf19cc1b002d63494319/dist/Adblock-mod-4.6.0-rc2.apk'
-    printf '%s  %s\n' '3be7290f1e89be95917c93a552c3843a94a5258bf1e3a3a1617e5c8dbb690830' 'Adblock-mod-4.6.0-rc2.apk' | sha256sum -c -
+    download 'Adblock-mod-4.6.0-rc3.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/7b5b705c60653d9ecc221074865063677e5ba6af/dist/Adblock-mod-4.6.0-rc3.apk'
+    printf '%s  %s\n' 'efef14ecd7413634f6b7d028a9af19860880f72d5f243d7b99bae463fe1f2d25' 'Adblock-mod-4.6.0-rc3.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc2.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc3.apk"
 )
 ```
 
@@ -224,4 +242,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.6.0-rc2` and attach `Adblock-mod-4.6.0-rc2.apk`, `Adblock-mod-4.6.0-rc2.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.6.0-rc3` and attach `Adblock-mod-4.6.0-rc3.apk`, `Adblock-mod-4.6.0-rc3.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
