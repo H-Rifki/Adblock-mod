@@ -18,7 +18,9 @@ case "$1" in
  *) exit 1;;
 esac
 while [ -f /var/run/hornet-clock.enabled ]; do
- /usr/libexec/hornet-telegram sync "$(current)"
+ active=$(current)
+ /usr/libexec/hornet-telegram sync "$active"
+ if [ -s /var/run/hornet-ipguard/ids ]; then /usr/libexec/hornet-ipguard sync "$active"; fi
  sleep 15 || exit 0
  [ -f /var/run/hornet-clock.enabled ] || exit 0
  [ ! -s /var/run/adblock.pid ] || continue

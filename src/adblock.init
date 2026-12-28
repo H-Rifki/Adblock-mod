@@ -48,7 +48,7 @@ start_service() {
 		procd_close_instance
 		if [ "$(uci_get adblock global adb_enabled)" = 1 ] && [ "$1" != suspend ] &&
 			[ "$action" != suspend ] &&
-			{ grep -qx telegram /etc/adblock/hornet-block.selection 2>/dev/null || [ -n "$(uci_get adblock global adb_schedule)" ] || [ "$(uci_get adblock global adb_interval 0)" != 0 ]; }; then
+			{ [ -n "$(uci_get adblock global adb_ipguard)" ] || grep -qx telegram /etc/adblock/hornet-block.selection 2>/dev/null || [ -n "$(uci_get adblock global adb_schedule)" ] || [ "$(uci_get adblock global adb_interval 0)" != 0 ]; }; then
 			: >/var/run/hornet-clock.enabled
 			/usr/libexec/hornet-telegram sync "$(/usr/libexec/hornet-clock current)"
 			procd_open_instance hornet_clock
@@ -57,6 +57,7 @@ start_service() {
 			procd_close_instance
 		else
 			rm -f /var/run/hornet-clock.enabled
+			/usr/libexec/hornet-ipguard clear
 			/usr/libexec/hornet-telegram clear
 		fi
 	fi
@@ -72,6 +73,7 @@ reload_service() {
 }
 
 stop_service() {
+	/usr/libexec/hornet-ipguard clear
 	rm -f /var/run/hornet-clock.enabled
 	/usr/libexec/hornet-telegram clear
 	[ -z "${1}" ] && rc_procd "${adb_script}" stop

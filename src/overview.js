@@ -275,7 +275,7 @@ power.onchange=async()=>{
 };
 updatePower('');
 
-const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.6.0 RC4')]),E('small',{class:'hab-still'},tr('Performance ON'))]),powerRow,powerNote,profileRow,currentProfile,row(detail,last),toast,historyBox]);
+const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.6.0 RC5')]),E('small',{class:'hab-still'},tr('Performance ON'))]),powerRow,powerNote,profileRow,currentProfile,row(detail,last),toast,historyBox]);
 
 let feeds={};
 for(const text of result.slice(0,2)){

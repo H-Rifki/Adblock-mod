@@ -795,6 +795,11 @@ f_pending() {
 f_cached_start() {
 	local probe
 	case "$adb_action" in
+		reload)
+			if [ "${service_change:-0}" = 1 ] && f_cached_feed; then
+				: >"$adb_tmpdir/restored.$src_name"
+				return 0
+			fi ;;
 		boot|start|restart|resume|restore)
 			if f_cached_feed; then
 				: >"$adb_tmpdir/restored.$src_name"
@@ -1339,6 +1344,14 @@ f_main() {
 	HORNET_ACTIVE=""
 	if [ -n "$adb_schedule" ]; then HORNET_ACTIVE=$(/usr/libexec/hornet-clock current); fi
 	export HORNET_ACTIVE
+	# Capture manual choices at the same point as the service-domain expansion.
+	local manual_ids service_change=0
+	manual_ids=$(grep -E '^[a-z0-9_]+$' /etc/adblock/hornet-block.selection 2>/dev/null || :)
+	if [ "$manual_ids" != "$(cat /var/run/hornet-manual 2>/dev/null)" ] ||
+		[ "$HORNET_ACTIVE" != "$(cat /var/run/hornet-active 2>/dev/null)" ]; then service_change=1; fi
+	if [ -s /var/run/hornet-ipguard/ids ]; then
+		/usr/libexec/hornet-ipguard sync "$HORNET_ACTIVE" || f_log warning "IP guard sync failed"
+	fi
 	local feed_disk feed_ram key host file failed state
 	adb_pending=""
 	adb_hosts=""
@@ -1558,11 +1571,23 @@ f_main() {
 	else
 		printf "%b" "${adb_dnsheader}" >"${adb_finaldir}/${adb_dnsfile}"
 	fi
+	if [ "$adb_dns" = dnsmasq ] && [ -n "$adb_ipguard" ]; then
+		if /usr/libexec/hornet-ipguard prepare "$HORNET_ACTIVE" >"$adb_tmpdir/ipsets"; then
+			cat "$adb_tmpdir/ipsets" >>"$adb_finaldir/$adb_dnsfile"
+		else
+			f_log warning "IP guard unavailable. DNS rules retained"
+		fi
+	elif [ -d /var/run/hornet-ipguard ]; then
+		/usr/libexec/hornet-ipguard clear
+	fi
 	chown "${adb_dnsuser}" "${adb_finaldir}/${adb_dnsfile}" 2>/dev/null
 	if f_dnsup; then
+		printf '%s\n' "$manual_ids" >"${adb_pidfile%/*}/hornet-manual"
 		f_sync_passwall2_dns
 		printf '%s\n' "$HORNET_ACTIVE" >"${adb_pidfile%/*}/hornet-active"
-		date +%s >"${adb_pidfile%/*}/hornet-refresh"
+		if [ "$adb_action" != reload ] || [ "$service_change" != 1 ]; then
+			date +%s >"${adb_pidfile%/*}/hornet-refresh"
+		fi
 		{
 			printf 'event %s %s %s %s\n' "$(date +%s)" "$adb_action" "$adb_cnt" "${adb_guard:+guarded}${adb_pending:+ pending}"
 			head -n 11 ${adb_pidfile%/*}/hornet-adblock.events 2>/dev/null

@@ -90,7 +90,19 @@ function workspace(services,state,loaded){
   mode.value=['standard','enhanced','strict'].includes(configured)?configured:'enhanced';
   configured=mode.value;
   const live=E('div',{class:'hab-mode-state',role:'status'});
-  const app=E('small'),basic=E('div',{class:'hab-dns-mode'},'Standard · DNS');
+  const configuredIds=uci.get('adblock','global','adb_ipguard');
+  const learners=new Set(Array.isArray(configuredIds)?configuredIds:[]);
+  let learningDirty=false;
+  const learn=E('input',{type:'checkbox','aria-label':'Learn IPs'});
+  const app=E('small'),basic=E('div',{class:'hab-dns-mode'},[
+   E('label',{},[learn,' '+tr('Learn IPs')]),
+   E('small',{},tr('Enable while allowed. Router DNS can learn shared IPs for one hour. Blocking can affect other sites. Requires dnsmasq nftset.'))
+  ]);
+  learn.onchange=()=>{
+   if(!L.hasViewPermission()||busy||!service.value||service.value==='telegram')return updateMode();
+   if(learn.checked)learners.add(service.value);else learners.delete(service.value);
+   learningDirty=dirty=true;note.textContent=tr('Unsaved changes');draw();
+  };
   const section=E('div',{class:'hab-mode'},[E('strong',{},tr('Blocking Mode')),app,mode,basic,live]);
   const manual=id=>state.services.some(x=>x.id===id&&x.enabled);
   const scheduled=id=>rules.some(x=>x.startsWith(id+':'));
@@ -104,14 +116,17 @@ function workspace(services,state,loaded){
    add.disabled=!id||busy||!L.hasViewPermission();
    if(!id)return;
    const tg=id==='telegram';
-   mode.hidden=!tg;basic.hidden=tg;
+   mode.hidden=!tg;basic.hidden=tg;learn.checked=learners.has(id);
    app.textContent=choices.find(x=>x.id===id)?.name||'';
    const running=snapshot?.filter_status==='enabled';
    const applied=running&&(snapshot?.applied_schedule||'').split(/\s+/).includes(id);
    const source=manual(id)?'Manual block':scheduled(id)?'Schedule':'No rule';
    const fw=snapshot?.telegram_firewall;
    const active=tg&&['enhanced','strict','limited'].includes(fw);
-   const info=tg?(firewall[fw]||'Status unavailable'):'DNS only';
+   const info=tg?(firewall[fw]||'Status unavailable'):
+    (snapshot?.guarding||'').split(/\s+/).includes(id)?'IP rules loaded':
+    (snapshot?.learning||'').split(/\s+/).includes(id)?'IP learning ready':
+    learners.has(id)?'Learning pending or unavailable':'DNS only';
    live.replaceChildren(E('span',{},tr(source)),E('b',{'data-active':String(active)},tr(info)));
    if(!snapshot||snapshot.adblock_enabled===false||scheduled(id)||applied)
     live.append(E('small',{},tr(!snapshot?'Status unavailable':snapshot.adblock_enabled===false?'Adblock off':
@@ -144,7 +159,11 @@ function workspace(services,state,loaded){
     if(rules.length)uci.set('adblock','global','adb_schedule',rules);
     else uci.unset('adblock','global','adb_schedule');
     if(mode.value!==configured)uci.set('adblock','global','adb_telegram',mode.value);
-    await uci.save();await design.applyChanges(ui);dirty=false;
+    if(learningDirty){
+     if(learners.size)uci.set('adblock','global','adb_ipguard',Array.from(learners));
+     else uci.unset('adblock','global','adb_ipguard');
+    }
+    await uci.save();await design.applyChanges(ui);dirty=learningDirty=false;
     configured=mode.value;
     if(uci.get('adblock','global','adb_enabled')==='1'){
      try{await fs.exec_direct('/etc/init.d/adblock',['reload'])}
@@ -155,7 +174,7 @@ function workspace(services,state,loaded){
   },true);
   function draw(){
    add.disabled=busy||!L.hasViewPermission();save.disabled=add.disabled||!dirty;
-   for(const control of [service,mode,full,...days])control.disabled=add.disabled;
+   for(const control of [service,mode,learn,full,...days])control.disabled=add.disabled;
    full.onchange();updateMode();
    list.replaceChildren(...rules.map((r,i)=>{
     const [id,d,a,b]=r.split(':');
@@ -450,6 +469,16 @@ return view.extend({
 		}));
 		const ordered = initial.services.slice().sort((a, b) => a.name.localeCompare(b.name));
 		const empty = E('p', {}, tr('No matching services.'));
+        let runtime=state, polling=false;
+        function renderStatus(item,id){
+            const has=k=>(runtime[k]||'').split(/\s+/).includes(id);
+            const applied=has('applied_manual'),scheduled=has('applied_schedule');
+            const ip=has('guarding')||(id==='telegram'&&['enhanced','strict','limited'].includes(runtime.telegram_firewall));
+            item.tag.textContent=tr(!item.input.checked&&!scheduled&&!applied?'Allowed':
+                runtime.adblock_enabled===false?'Adblock off':
+                runtime.filter_status!=='enabled'||applied!==item.input.checked?'Pending':
+                ip?'DNS + IP rules':scheduled?'Scheduled DNS rules':'DNS rules loaded');
+        }
 
 		function update() {
 			const disabled = busy || !canWrite;
@@ -473,7 +502,7 @@ return view.extend({
 			rows.forEach((item, id) => {
 				item.input.checked = Boolean(byId.get(id)?.enabled);
 				item.input.disabled = disabled;
-				item.tag.textContent=item.input.checked?tr('Blocked'):tr('Allowed');
+				renderStatus(item,id);
 				item.row.dataset.blocked=String(item.input.checked);
 			});
 			empty.textContent=onlyBlocked&&!q?tr('No services blocked'):tr('No matching services.');
@@ -526,6 +555,14 @@ return view.extend({
             E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},tr('Blocked Services')),count])]),
             ...workspace(services,state,initial.lists)
         ]);
+        const timer=setInterval(async()=>{
+            if(!page.isConnected)return clearInterval(timer);
+            if(busy||polling||services.hidden||document.hidden)return;
+            polling=true;
+            try{runtime=await getState();if(!busy)rows.forEach(renderStatus)}
+            catch(e){runtime={};rows.forEach(renderStatus)}
+            finally{polling=false}
+        },10000);
         const banner=page.querySelector('.hab-banner');
         const headingNode=page.querySelector('header h2');
         banner.querySelector('strong').replaceWith(headingNode);
