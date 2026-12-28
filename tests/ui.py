@@ -25,7 +25,7 @@ with sync_playwright() as p:
     assert page.locator('.hab-levels select').count()==0
     panel=page.locator('.hab-levels')
     assert not panel.is_visible()
-    page.locator('.hab-switch-label input').click()
+    page.locator('.hab-hero .hab-switch-label input').click()
     assert panel.is_visible()
     assert panel.locator('.hab-primary').first.inner_text()=='Balanced'
     panel.locator('summary').click()
@@ -251,4 +251,34 @@ with sync_playwright() as p:
     page.get_by_text('Check domain',exact=True).click()
     assert 'Blocklist match' in page.locator('[role=status]').inner_text()
     print('Schedule editor and Domain Checker OK')
+    page.evaluate("""()=>{
+        window.prefs={adb_enabled:'1'};
+        window.uci={get:(p,s,k)=>prefs[k],set:(p,s,k,v)=>prefs[k]=v,unset:(p,s,k)=>delete prefs[k],save:async()=>{}};
+        window.ui={changes:{apply:()=>document.dispatchEvent(new Event('uci-applied'))}};
+        window.fs.exec_direct=async()=>{window.didReload=true};
+        const services=['tiktok','youtube','telegram'].map(id=>({id,name:id,category:'stream',enabled:id==='tiktok'}));
+        document.body.replaceChildren(block.render({services,adblock_enabled:true,filter_status:'enabled',applied_manual:'tiktok',guarding:'tiktok',drops:'tiktok=8',applied_schedule:'youtube'}));
+    }""")
+    assert '8 drops' in page.locator('.hab-services').inner_text()
+    assert 'Scheduled' in page.locator('.hab-services').inner_text()
+    page.locator('.hab-auto summary').click()
+    picker=page.locator('.hab-auto select').first
+    picker.select_option('tiktok')
+    enable=page.locator('.hab-auto input')
+    page.once('dialog',lambda d:d.dismiss())
+    enable.click()
+    assert not enable.is_checked()
+    page.on('dialog',lambda d:d.accept())
+    enable.click()
+    assert page.evaluate('prefs.adb_ipguard')==['tiktok']
+    assert page.evaluate('didReload')
+    picker.select_option('')
+    enable.click()
+    assert sorted(page.evaluate('prefs.adb_ipguard'))==['tiktok','youtube']
+    enable.click()
+    assert page.evaluate('prefs.adb_ipguard') is None
+    picker.select_option('telegram')
+    page.locator('.hab-auto select').last.select_option('strict')
+    assert page.evaluate('prefs.adb_telegram')=='strict'
+    print('Services IP controls, cancellation, reload, scheduled status and drops OK')
     browser.close()

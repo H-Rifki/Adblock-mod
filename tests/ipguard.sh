@@ -58,3 +58,17 @@ if grep -q 'counter drop' batch; then exit 1; fi
 if FEATURE=no-nftset sh hornet-ipguard prepare; then exit 1; fi
 test ! -f batch
 echo 'PASS mock nftset learning, manual + scheduled union, removal and fallback'
+echo tiktok >manual
+sh hornet-ipguard prepare tiktok >/dev/null
+: > manual
+sh hornet-ipguard sync tiktok
+grep -q '@v4_tiktok counter drop' batch
+sh hornet-ipguard sync
+if grep -q '@v4_tiktok counter drop' batch; then exit 1; fi
+chain='ip daddr @v4_tiktok counter packets 6 bytes 120 drop
+ip6 daddr @v6_tiktok counter packets 2 bytes 200 drop
+ip daddr @v4_youtube counter packets 7 bytes 233 drop'
+sed -n '/stats=$(printf/,/hits\[id\]}.*)/p' hornet.adblock >parse
+. ./parse
+test "$stats" = 'tiktok=8'
+echo 'PASS manual OFF during schedule, expiry and dual-stack packet counters'

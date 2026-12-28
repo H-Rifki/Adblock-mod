@@ -39,7 +39,7 @@ const names=text=>new Set(text.split('\n').map(key).filter(d=>d&&!d.startsWith('
 function choice(label,click){
  return E('button',{type:'button',class:'hab-btn hab-choice',click},label);
 }
-function workspace(services,state,loaded){
+function workspace(services,state,loaded,locked){
  const labels=['Services','Allowlist','Blocklist','Schedules'].map(tr);
  const tabs=E('div',{class:'hab-tabs',role:'group','aria-label':tr('Blocked Services')});
  const panel=E('div',{class:'hab-domains'});
@@ -56,7 +56,7 @@ function workspace(services,state,loaded){
   });
  }
  function open(i){
-  if(busy||i===active||dirty&&!confirm(tr('Discard unsaved changes?')))return;
+  if(locked()||busy||i===active||dirty&&!confirm(tr('Discard unsaved changes?')))return;
   dirty=false;active=i;counts();services.hidden=!!i;panel.hidden=!i;
   panel.replaceChildren();
   if(!i)return;
@@ -423,7 +423,7 @@ return view.extend({
 		]);
 		function refreshProfiles() {
 			panel.hidden = !state.ads_enabled;
-			const disabled = busy || !canWrite;
+            const disabled = busy || !canWrite;
 			tabs.forEach((tab, i) => {
 				tab.disabled = busy;
 				const total=design.entries(drafts[levels[i]]);
@@ -470,18 +470,71 @@ return view.extend({
 		const ordered = initial.services.slice().sort((a, b) => a.name.localeCompare(b.name));
 		const empty = E('p', {}, tr('No matching services.'));
         let runtime=state, polling=false;
+        const preference=k=>typeof uci==='undefined'?undefined:uci.get('adblock','global',k);
+        const ids=ordered.filter(x=>x.id!=='telegram').map(x=>x.id);
+        const selectedIds=()=>new Set([].concat(preference('adb_ipguard')||[]).filter(id=>ids.includes(id)));
+        const target=E('select',{'aria-label':tr('IP filtering service')},[
+            E('option',{value:''},tr('All except Telegram')),...ordered.map(x=>E('option',{value:x.id},x.name))
+        ]);
+        const auto=E('input',{type:'checkbox',class:'hab-switch',role:'switch','aria-label':'Auto Learn IPs'});
+        const tg=E('select',{'aria-label':'Telegram firewall'},['standard','enhanced','strict'].map(m=>E('option',{value:m},m)));
+        const info=E('small',{role:'status'});
+        const label=E('label',{class:'hab-switch-label'},[auto,tr('Auto Learn IPs')]);
+        const guard=E('details',{class:'hab-auto'},[
+            E('summary',{},tr('Auto Learn IPs')),target,label,tg,info,
+            E('small',{},tr('For manual and scheduled blocks. Learn via router DNS while allowed. Shared IPs may affect other sites. Telegram uses separate firewall modes.'))
+        ]);
+        function showGuard(){
+            const id=target.value, chosen=selectedIds(), telegram=id==='telegram';
+            label.hidden=telegram;tg.hidden=!telegram;
+            auto.checked=id?chosen.has(id):ids.length>0&&chosen.size===ids.length;
+            auto.indeterminate=!id&&chosen.size>0&&chosen.size<ids.length;
+            const mode=preference('adb_telegram');
+            tg.value=['standard','enhanced','strict'].includes(mode)?mode:'enhanced';
+            target.disabled=auto.disabled=tg.disabled=busy||!canWrite;
+            const loaded=new Set((runtime.learning||'').split(/\s+/).filter(Boolean));
+            info.textContent=telegram?(runtime.telegram_firewall||tr('Status unavailable')):
+                !id?chosen.size+' '+tr('selected')+' · '+loaded.size+' '+tr('ready'):
+                loaded.has(id)?tr('Learning configured'):chosen.has(id)?tr('Pending or nftset unavailable'):tr('DNS only');
+        }
+        async function applyGuard(){
+            const id=target.value, telegram=id==='telegram', chosen=selectedIds(), on=auto.checked, mode=tg.value;
+            if(busy||!canWrite||!confirm((telegram?tr('Change Telegram firewall mode?'):
+                (on?tr('Enable IP learning? Shared IPs may block unrelated sites and use extra memory.'):tr('Remove IP learning for this selection?')))+' '+tr('Apply all pending settings and reload?')))return showGuard();
+            busy=true;update();
+            try{
+                if(telegram)uci.set('adblock','global','adb_telegram',mode);
+                else{
+                    for(const key of id?[id]:ids)if(on)chosen.add(key);else chosen.delete(key);
+                    if(chosen.size)uci.set('adblock','global','adb_ipguard',Array.from(chosen));
+                    else uci.unset('adblock','global','adb_ipguard');
+                }
+                await uci.save();await design.applyChanges(ui);
+                if(preference('adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
+                feedback.textContent=tr('Saved. Check rule status below.');
+            }catch(e){feedback.textContent=tr('Apply or reload not confirmed. Check Overview. ')+e.message}
+            finally{busy=false;update()}
+        }
+        target.onchange=showGuard;
+        auto.onchange=tg.onchange=applyGuard;
         function renderStatus(item,id){
             const has=k=>(runtime[k]||'').split(/\s+/).includes(id);
             const applied=has('applied_manual'),scheduled=has('applied_schedule');
             const ip=has('guarding')||(id==='telegram'&&['enhanced','strict','limited'].includes(runtime.telegram_firewall));
-            item.tag.textContent=tr(!item.input.checked&&!scheduled&&!applied?'Allowed':
-                runtime.adblock_enabled===false?'Adblock off':
-                runtime.filter_status!=='enabled'||applied!==item.input.checked?'Pending':
-                ip?'DNS + IP rules':scheduled?'Scheduled DNS rules':'DNS rules loaded');
+            const active=scheduled||applied||ip;
+            item.row.dataset.blocked=String(item.input.checked||active);
+            const hits=(runtime.drops||'').split(/\s+/).find(x=>x.startsWith(id+'='));
+            item.tag.textContent=runtime.unavailable?tr('Status unavailable'):
+                runtime.adblock_enabled===false?tr('Adblock off'):
+                runtime.filter_status!=='enabled'||applied!==item.input.checked?tr('Pending'):
+                !active?(has('learning')?tr('Allowed · learning'):tr('Allowed')):
+                (scheduled?tr('Scheduled')+' · ':'')+(ip?tr('DNS + IP rules'):tr('DNS rules loaded'))+
+                (hits?' · '+hits.split('=')[1]+' '+tr('drops'):'');
         }
 
 		function update() {
-			const disabled = busy || !canWrite;
+			showGuard();
+            const disabled = busy || !canWrite;
 			const byId = new Map(state.services.map(service => [service.id, service]));
 			const q = search.value.trim().toLowerCase();
 			const selected = ordered.filter(service => service.category === category);
@@ -503,7 +556,7 @@ return view.extend({
 				item.input.checked = Boolean(byId.get(id)?.enabled);
 				item.input.disabled = disabled;
 				renderStatus(item,id);
-				item.row.dataset.blocked=String(item.input.checked);
+
 			});
 			empty.textContent=onlyBlocked&&!q?tr('No services blocked'):tr('No matching services.');
 			const entries = visible.map(service => rows.get(service.id).row);
@@ -544,7 +597,7 @@ return view.extend({
             design.hero([E('div', {class:'hab-ad-note'}, [
 				E('p', {}, tr('YouTube video ads may still appear. Other enabled feeds can also block ads.'))]),
 				E('label', { class: 'hab-switch-label' }, [ads, tr('Block ads')]), panel]),
-			feedback, E('p', {}, tr('Use Enable Adblock in Overview to turn DNS filtering on or off.')),
+			feedback, guard,
 
 			E('h3', {}, tr('Categories')), E('div', { class: 'hab-categories' }, categories.map(pair => pair[1])),
 			E('div',{class:'hab-tools'},[search,E('div',{class:'hab-actions'},[all,blocked])]),
@@ -553,14 +606,14 @@ return view.extend({
         ]);
         const page=design.page(tr('Blocked Services'),[
             E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},tr('Blocked Services')),count])]),
-            ...workspace(services,state,initial.lists)
+            ...workspace(services,state,initial.lists,()=>busy)
         ]);
         const timer=setInterval(async()=>{
             if(!page.isConnected)return clearInterval(timer);
             if(busy||polling||services.hidden||document.hidden)return;
             polling=true;
-            try{runtime=await getState();if(!busy)rows.forEach(renderStatus)}
-            catch(e){runtime={};rows.forEach(renderStatus)}
+            try{runtime=await getState();if(!busy){rows.forEach(renderStatus);showGuard()}}
+            catch(e){runtime={unavailable:true};rows.forEach(renderStatus)}
             finally{polling=false}
         },10000);
         const banner=page.querySelector('.hab-banner');

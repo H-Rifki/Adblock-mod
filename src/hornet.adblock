@@ -68,9 +68,17 @@ get_state() {
 	if [ -x /usr/libexec/hornet-telegram ]; then
 		json_add_string telegram_firewall "$(/usr/libexec/hornet-telegram status)"
 		json_add_string applied_manual "$(cat /var/run/hornet-manual 2>/dev/null)"
-		if [ -s /var/run/hornet-ipguard/ids ] && nft list chain inet hornet_services clients >/dev/null 2>&1; then
+		if [ -s /var/run/hornet-ipguard/ids ] && chain="$(nft list chain inet hornet_services clients 2>/dev/null)"; then
 			json_add_string learning "$(cat /var/run/hornet-ipguard/ids)"
-			json_add_string guarding "$(cat /var/run/hornet-ipguard/active)"
+			local stats
+			stats=$(printf '%s\n' "$chain" | awk '
+				$2=="daddr" && $3~/^@v[46]_[a-z0-9_]+$/ && $4=="counter" && $5=="packets" && $9=="drop" {
+					id=substr($3,5); hits[id]+=$6; family[id,substr($3,3,1)]=1
+				}
+				END {for(id in hits) if(family[id,4] && family[id,6]) printf "%s=%.0f\n",id,hits[id]}')
+			json_add_string guarding "$(printf '%s\n' "$stats" | cut -d= -f1)"
+			json_add_string drops "$stats"
+
 		fi
 		json_add_string filter_status "$(jsonfilter -i /var/run/adb_runtime.json -e '@.adblock_status' 2>/dev/null)"
 		json_add_string applied_schedule "$(cat /var/run/hornet-active 2>/dev/null)"

@@ -377,3 +377,8 @@
 .hab .hab-mode-state{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;font-size:12px;color:var(--muted)}
 .hab .hab-mode-state small{flex-basis:100%}
 .hab .hab-mode-state b[data-active=true]{color:var(--ok)}
+.hab .hab-auto{margin:12px 0;padding:12px 14px;border:1px solid #8886;border-radius:14px;min-width:0}
+.hab .hab-auto summary{font-weight:650;cursor:pointer}
+.hab .hab-auto select,.hab .hab-auto small,.hab .hab-auto label{display:flex;align-items:center;width:100%;min-width:0;max-width:100%;box-sizing:border-box;margin-top:10px}
+.hab .hab-auto [hidden]{display:none!important}
+.hab .hab-auto small{line-height:1.45}
