@@ -79,3 +79,10 @@ test "$(cat power)" = 1
 cmp rules "$sel"
 test "$(grep -c ^restart calls)" = 3
 echo 'Power OFF, rules preserved, restart rollback and ON OK'
+echo youtube > "$sel"
+sh rpc domains > manual
+HORNET_ACTIVE=tiktok sh rpc domains > scheduled
+test -s manual
+test "$(wc -l < scheduled)" -gt "$(wc -l < manual)"
+sh rpc domains | cmp - manual
+echo 'Scheduled union preserves manual blocks OK'

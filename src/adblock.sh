@@ -111,6 +111,7 @@ f_load() {
 		"${adb_awkcmd}" 'BEGIN{RS="";FS="\n"}{printf "%s, %s, %s %s (%s)",$1,$2,$3,$4,$5}')"
 	f_conf
 
+	if awk '/^MemTotal:/ {exit ($2>131072)}' /proc/meminfo; then adb_cores=1; fi
 	if [ -z "${adb_cores}" ]; then
 		cpu="$("${adb_grepcmd}" -c '^processor' /proc/cpuinfo 2>/dev/null)"
 		core="$("${adb_grepcmd}" -cm1 '^core id' /proc/cpuinfo 2>/dev/null)"
@@ -741,6 +742,30 @@ f_snapshot_save() {
 	return 1
 }
 
+# Keep a matching, readable snapshot if a nonempty download loses at least 80%.
+f_guard_feed() {
+	local path old new
+	[ -n "$key" ] || return 1
+	new=$(wc -l <"$src_tmpfile")
+	for path in "$feed_ram" "$feed_disk"; do
+		[ -s "$path" ] || continue
+		if [ "$path" = "$feed_ram" ]; then
+			[ "$(cat "$path.key" 2>/dev/null)" = "$key" ] || continue
+		else
+			[ "$adb_autorestore" = 1 ] || continue
+		fi
+		old=$("$adb_zcatcmd" "$path" 2>/dev/null | wc -l)
+		[ "$old" -ge 1000 ] && [ "$((new*5))" -le "$old" ] || return 1
+		"$adb_zcatcmd" "$path" >"$src_tmpfile.guard" 2>/dev/null &&
+			mv "$src_tmpfile.guard" "$src_tmpfile" || { rm -f "$src_tmpfile.guard"; continue; }
+		: >"$adb_tmpdir/guard.$src_name"
+		f_log info "Smart Protection: $src_name kept $old entries, received $new"
+		f_pending
+		return 0
+	done
+	return 1
+}
+
 f_cached_feed() {
 	local path
 	for path in "$feed_ram" "$feed_disk"; do
@@ -802,7 +827,7 @@ f_retry_wait() {
 	local n=0 host
 	while :; do
 		case "$adb_retryseconds" in 15|30|60|120) ;; *) adb_retryseconds=30 ;; esac
-		sleep "$adb_retryseconds" || return 1
+		if [ -n "$adb_guard" ]; then sleep 1800 || return 1; else sleep "$adb_retryseconds" || return 1; fi
 		[ "$(uci -q get adblock.global.adb_enabled)" = 1 ] || return 1
 		/etc/init.d/adblock enabled || return 1
 		[ ! -s "$adb_pidfile" ] || return 1
@@ -850,7 +875,7 @@ f_list() {
 			rset="/^([[:alnum:]_-]{1,63}\\.)+[[:alpha:]]+([[:space:]]|$)/{print tolower(\$1)}"
 			case "${src_name}" in
 				"blocklist")
-					if [ -f "${adb_blocklist}" ] || [ -s "/etc/adblock/hornet-block.selection" ]; then
+					if [ -n "$HORNET_ACTIVE" ] || [ -f "${adb_blocklist}" ] || [ -s "/etc/adblock/hornet-block.selection" ]; then
 						file_name="${adb_tmpfile}.${src_name}"
 						{
 							[ ! -f "${adb_blocklist}" ] || "${adb_catcmd}" "${adb_blocklist}"
@@ -963,6 +988,7 @@ f_list() {
 					"${adb_sortcmd}" ${adb_srtopts} -u >"${src_tmpfile}" 2>/dev/null
 				out_rc="${?}"
 				if [ "${out_rc}" = "0" ] && [ -s "${src_tmpfile}" ]; then
+					f_guard_feed && return 0
 					f_list backup
 					return 0
 				fi
@@ -1279,6 +1305,8 @@ f_jsnup() {
 	json_add_string "run_directories" "base: ${adb_basedir}, dns: ${adb_dnsdir}, backup: ${adb_backupdir}, report: ${adb_reportdir}, jail: ${adb_jaildir:-"-"}"
 	json_add_string "run_flags" "shift: $(f_char ${adb_dnsshift}), custom feed: $(f_char ${custom_feed}), force: $(f_char ${adb_dnsforce}), flush: $(f_char ${adb_dnsflush}), tld: $(f_char ${adb_tld}), search: $(f_char ${adb_safesearch}), report: $(f_char ${adb_report}), mail: $(f_char ${adb_mail}), jail: $(f_char ${adb_jail})"
 	[ "$adb_autoretry" = 1 ] && json_add_string "retry_pending" "${adb_pending# }"
+	json_add_string "feed_counts" "$adb_counts"
+	json_add_string "smart_guard" "$adb_guard"
 	json_add_string "feed_health" "${adb_health:-}"
 	json_add_string "last_run" "${runtime:-"-"}"
 	json_add_string "system_info" "cores: ${adb_cores}, fetch: ${adb_fetchcmd##*/}, ${adb_sysver}"
@@ -1308,6 +1336,9 @@ f_log() {
 # main function for blocklist processing
 #
 f_main() {
+	HORNET_ACTIVE=""
+	if [ -n "$adb_schedule" ]; then HORNET_ACTIVE=$(/usr/libexec/hornet-clock current); fi
+	export HORNET_ACTIVE
 	local feed_disk feed_ram key host file failed state
 	adb_pending=""
 	adb_hosts=""
@@ -1320,7 +1351,7 @@ f_main() {
 		(
 			f_list "${entry}" "${entry}"
 		) &
-		[ "${cnt}" -gt "${adb_cores}" ] && wait -n
+		if [ "$adb_cores" = 1 ]; then wait; elif [ "$cnt" -gt "$adb_cores" ]; then wait -n; fi
 		cnt="$((cnt + 1))"
 	done
 	wait
@@ -1362,7 +1393,7 @@ f_main() {
 			(
 				f_list safesearch "${entry}"
 			) &
-			[ "${cnt}" -gt "${adb_cores}" ] && wait -n
+			if [ "$adb_cores" = 1 ]; then wait; elif [ "$cnt" -gt "$adb_cores" ]; then wait -n; fi
 			cnt="$((cnt + 1))"
 		done
 		wait
@@ -1481,7 +1512,7 @@ f_main() {
 				f_list prepare
 			) &
 		fi
-		[ "${cnt}" -gt "${adb_cores}" ] && wait -n
+		if [ "$adb_cores" = 1 ]; then wait; elif [ "$cnt" -gt "$adb_cores" ]; then wait -n; fi
 		cnt="$((cnt + 1))"
 	done
 	wait
@@ -1494,9 +1525,13 @@ f_main() {
 		host="${host%%/*}"
 		adb_hosts="$adb_hosts ${host%%:*}"
 	done
+	adb_counts=""
+	adb_guard=""
 	adb_health=""
 	for file in $adb_feed; do
 		if [ -s "$adb_tmpfile.$file" ]; then
+			adb_counts="$adb_counts $file=$(wc -l <"$adb_tmpfile.$file")"
+			[ ! -f "$adb_tmpdir/guard.$file" ] || adb_guard="$adb_guard $file"
 			if [ -f "$adb_tmpdir/restored.$file" ] || [ -f "$adb_tmpdir/pending.$file" ]; then
 				state=restored
 			else
@@ -1526,9 +1561,11 @@ f_main() {
 	chown "${adb_dnsuser}" "${adb_finaldir}/${adb_dnsfile}" 2>/dev/null
 	if f_dnsup; then
 		f_sync_passwall2_dns
+		printf '%s\n' "$HORNET_ACTIVE" >"${adb_pidfile%/*}/hornet-active"
+		date +%s >"${adb_pidfile%/*}/hornet-refresh"
 		{
-			printf 'event %s %s %s\n' "$(date +%s)" "$adb_action" "$adb_cnt"
-			head -n 3 ${adb_pidfile%/*}/hornet-adblock.events 2>/dev/null
+			printf 'event %s %s %s %s\n' "$(date +%s)" "$adb_action" "$adb_cnt" "${adb_guard:+guarded}${adb_pending:+ pending}"
+			head -n 11 ${adb_pidfile%/*}/hornet-adblock.events 2>/dev/null
 		} >"${adb_pidfile%/*}/hornet-adblock.events.$$" && mv "${adb_pidfile%/*}/hornet-adblock.events.$$" ${adb_pidfile%/*}/hornet-adblock.events
 		for file in "$adb_tmpdir"/save.*; do
 			[ -s "$file" ] || continue

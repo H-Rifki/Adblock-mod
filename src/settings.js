@@ -4,7 +4,10 @@
 const tr=design.tr;
 return view.extend({load:function(){return Promise.all([L.resolveDefault(fs.read_direct('/etc/adblock/adblock.custom.feeds'),''),L.resolveDefault(fs.read_direct('/etc/adblock/adblock.feeds'),''),L.resolveDefault(fs.read_direct('/etc/adblock/adblock.categories'),''),uci.load('adblock')]);},render:function(result){let m,s,o;m = new form.Map('adblock');
 s=m.section(form.NamedSection,'global','adblock',tr('Settings'));s.addremove=false;s.tab('general',_('General Settings'));s.tab('additional',_('Additional Settings'));s.tab('adv_dns',_('Advanced DNS Settings'));s.tab('adv_report',_('Advanced Report Settings'));s.tab('adv_email',_('Advanced E-Mail Settings'));s.tab('feeds',_('Feed Selection'));o=s.taboption('general',form.DummyValue,'_sub');o.rawhtml=true;o.default='<em style="color:#37c;font-weight:bold;">'+_('Changes on this tab needs an adblock service restart to take effect.')+'</em>'
-+'<hr style="width: 200px; height: 1px;" />';o=s.taboption('general',widgets.NetworkSelect,'adb_trigger',_('Startup Trigger Interface'),_('List of available network interfaces to trigger the adblock start.'));o.multiple=true;o.nocreate=true;o.rmempty=true;o=s.taboption('general',form.Value,'adb_triggerdelay',_('Trigger Delay'),_('Additional trigger delay in seconds before adblock processing begins.'));o.placeholder='5';o.datatype='range(1,300)';o.rmempty=true;o=s.taboption('general',form.Flag,'adb_dnsforce',_('Force Local DNS'),_('Redirect all DNS queries from specified zones to the local DNS resolver, applies to UDP and TCP protocol.'));o.rmempty=false;o=s.taboption('general',widgets.ZoneSelect,'adb_zonelist',_('Forced Zones'),_('Firewall source zones that should be forced locally.'));o.depends('adb_dnsforce','1');o.multiple=true;o.nocreate=true;o.rmempty=true;o=s.taboption('general',form.DynamicList,'adb_portlist',_('Forced Ports'),_('Firewall ports that should be forced locally.'));o.depends('adb_dnsforce','1');o.multiple=true;o.nocreate=false;o.datatype='port';o.value('53');o.value('853');o.value('5353');o.rmempty=true;o=s.taboption('general',form.Flag,'adb_tld',_('TLD Compression'),_('The top level domain compression removes thousands of needless host entries from the final DNS blocklist.'));o.default=1
++'<hr style="width: 200px; height: 1px;" />';o=s.taboption('general',form.ListValue,'adb_interval',tr('Automatic feed updates'));
+o.value('0',tr('Off'));[6,12,24].forEach(n=>o.value(String(n),n+' h'));o.default='0';o.rmempty=false;
+o=s.taboption('general',form.Flag,'adb_notify',tr('Overview notifications'));o.default='1';o.rmempty=false;
+o=s.taboption('general',widgets.NetworkSelect,'adb_trigger',_('Startup Trigger Interface'),_('List of available network interfaces to trigger the adblock start.'));o.multiple=true;o.nocreate=true;o.rmempty=true;o=s.taboption('general',form.Value,'adb_triggerdelay',_('Trigger Delay'),_('Additional trigger delay in seconds before adblock processing begins.'));o.placeholder='5';o.datatype='range(1,300)';o.rmempty=true;o=s.taboption('general',form.Flag,'adb_dnsforce',_('Force Local DNS'),_('Redirect all DNS queries from specified zones to the local DNS resolver, applies to UDP and TCP protocol.'));o.rmempty=false;o=s.taboption('general',widgets.ZoneSelect,'adb_zonelist',_('Forced Zones'),_('Firewall source zones that should be forced locally.'));o.depends('adb_dnsforce','1');o.multiple=true;o.nocreate=true;o.rmempty=true;o=s.taboption('general',form.DynamicList,'adb_portlist',_('Forced Ports'),_('Firewall ports that should be forced locally.'));o.depends('adb_dnsforce','1');o.multiple=true;o.nocreate=false;o.datatype='port';o.value('53');o.value('853');o.value('5353');o.rmempty=true;o=s.taboption('general',form.Flag,'adb_tld',_('TLD Compression'),_('The top level domain compression removes thousands of needless host entries from the final DNS blocklist.'));o.default=1
 o.rmempty=true;o=s.taboption('general',form.Flag,'adb_safesearch',_('Enable SafeSearch'),_('Enforcing SafeSearch for google, bing, brave, duckduckgo, yandex, youtube and pixabay.'));o.rmempty=false;o=s.taboption('general',form.MultiValue,'adb_safesearchlist',_('Limit SafeSearch'),_('Limit SafeSearch to certain providers.'));o.depends('adb_safesearch','1');o.value('google');o.value('bing');o.value('brave');o.value('duckduckgo');o.value('yandex');o.value('youtube');o.value('pixabay');o.rmempty=true;o=s.taboption('general',form.Flag,'adb_report',_('DNS Report'),_('Gather DNS related network traffic via tcpdump and provide a DNS Report on demand. \
    This needs the additional \'tcpdump\' or \'tcpdump-mini\' package installation and a full adblock service restart to take effect.'));o.rmempty=false;o=s.taboption('general',form.Flag,'adb_mail',_('E-Mail Notification'),_('Send adblock related notification e-mails. \
    This needs the additional \'msmtp\' package installation.'));o.rmempty=false;o=s.taboption('general',form.Value,'adb_mailreceiver',_('E-Mail Receiver Address'),_('Receiver address for adblock notification e-mails.'));o.depends('adb_mail','1');o.placeholder='name@example.com';o.rmempty=true;o=s.taboption('additional',form.DummyValue,'_sub');o.rawhtml=true;o.default='<em style="color:#37c;font-weight:bold;">'+_('Changes on this tab needs an adblock service restart to take effect.')+'</em>'
@@ -71,6 +74,36 @@ return m.render().then(root=>{
   }
  }
  new MutationObserver(sync).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+ // Transfer only known scalar preferences. Never import arbitrary UCI or secrets.
+ const allowed={adb_interval:['0','6','12','24'],adb_notify:['1','0'],adb_autorestore:['1','0'],adb_autoretry:['1','0'],adb_retryseconds:['30','15','60','120']};
+ const file=E('input',{type:'file',accept:'.json',hidden:''});
+ const exportPrefs=design.button(tr('Export'),()=>{
+  const prefs={};
+  for(const [k,values] of Object.entries(allowed))prefs[k]=uci.get('adblock','global',k)??values[0];
+  const a=E('a',{download:'hornet-recovery.json'});
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(prefs,null,2)],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+ });
+ const importPrefs=design.button(tr('Import'),()=>file.click());
+ importPrefs.disabled=!L.hasViewPermission();
+ file.onchange=async()=>{
+  const selected=file.files[0];file.value='';
+  if(!selected||!L.hasViewPermission())return;
+  try{
+   if(selected.size>4096)throw Error(tr('Invalid settings'));
+   const prefs=JSON.parse(await selected.text());
+   if(!prefs||Object.keys(prefs).length!==Object.keys(allowed).length||
+      !Object.entries(allowed).every(([k,values])=>values.includes(prefs[k])))throw Error(tr('Invalid settings'));
+   if(!confirm(tr('Import recovery and update preferences, apply pending changes and refresh this page?')))return;
+   for(const k of Object.keys(allowed))uci.set('adblock','global',k,prefs[k]);
+   await uci.save();await design.applyChanges(ui);
+   if(uci.get('adblock','global','adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
+   location.reload();
+  }catch(e){note.textContent=e.message}
+ };
+ page.append(E('details',{class:'hab-box'},[E('summary',{},tr('Recovery and update preferences')),file,
+  E('p',{},tr('Only Auto Restore, Auto Retry, retry interval, update interval and notifications.')),
+  E('div',{class:'hab-quick'},[exportPrefs,importPrefs])]));
  sync();
  return page;
 });

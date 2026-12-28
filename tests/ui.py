@@ -64,6 +64,7 @@ with sync_playwright() as p:
     assert page.locator('.hab-services [data-blocked=true]').count()==2
     print('Mobile UI, search, blocked filter, category confirmation OK')
     page.evaluate("""async()=>{
+      window.uci={load:async()=>{},get:()=>[]};L.toArray=x=>x||[];
       window.data=['good.test\\n','# old\\nold.test\\n'];
       window.fs={read_direct:async f=>data[+f.endsWith('blocklist')],write:async(f,s)=>{data[+f.endsWith('blocklist')]=s},exec_direct:async()=>{window.reloaded=true}};
       window.rpc.declare=()=>async()=>({services:[{id:'youtube',name:'YouTube',category:'stream'}]});
@@ -109,4 +110,21 @@ with sync_playwright() as p:
     assert 'Refresh before' in area.inner_text()
     assert page.evaluate('data[0]')=='good.test\nnew.test\n'
     print('Tabs, priority, import/export, removal, stale edits OK')
+    page.evaluate('async()=>document.body.replaceChildren(block.render(await block.load()))')
+    page.get_by_text('Schedules',exact=True).click()
+    page.get_by_text('Add schedule',exact=True).click()
+    assert '22:00 – 07:00 (+1)' in page.locator('.hab-clock').inner_text()
+    page.get_by_text('Remove',exact=True).click()
+    assert '22:00 – 07:00' not in page.locator('.hab-clock').inner_text()
+    page.evaluate('() => { window.checker=(function(){'+Path('src/checker.js').read_text()+'})();document.body.replaceChildren(checker.render()) }')
+    page.evaluate('''()=>{fs.read_direct=async f=>f.endsWith('.json')?JSON.stringify({adblock_status:'enabled'}):'good.test';
+       fs.exec_direct=async()=> 'in active blocklist\\n  - no match\\nin backups\\n  + good.test'}''')
+    page.get_by_placeholder('example.com').fill('GOOD.test.')
+    page.get_by_text('Check domain',exact=True).click()
+    assert 'Allowlist · No active match' in page.locator('[role=status]').inner_text()
+    page.evaluate('''()=>fs.exec_direct=async()=> 'in active blocklist\\n  + example.test' ''')
+    page.get_by_placeholder('example.com').fill('example.test')
+    page.get_by_text('Check domain',exact=True).click()
+    assert 'Blocklist match' in page.locator('[role=status]').inner_text()
+    print('Schedule editor and Domain Checker OK')
     browser.close()

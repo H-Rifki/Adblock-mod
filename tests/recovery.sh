@@ -116,3 +116,14 @@ rm -rf "$adb_backupdir";mkdir "$adb_backupdir"
 run
 test ! -s "$list"
 echo 'PASS: dashboard totals, manual backup, restore and disabled automatic restore'
+key=match;feed_ram="$root/guard.gz";feed_disk="";src_tmpfile="$root/candidate";src_name=demo;adb_tmpdir="$root";src_url=https://demo.test
+awk 'BEGIN{for(i=1;i<=405000;i++)print i".test"}'|gzip >"$feed_ram"
+echo match >"$feed_ram.key"
+awk 'BEGIN{for(i=1;i<=512;i++)print i".test"}' > "$src_tmpfile"
+f_guard_feed
+test "$(wc -l <"$src_tmpfile")" = 405000
+test -s "$root/pending.demo"
+if f_guard_feed;then exit 1;fi
+key=other;echo one.test >"$src_tmpfile"
+if f_guard_feed;then exit 1;fi
+echo 'PASS: 405000 to 512 guard and different source identity'

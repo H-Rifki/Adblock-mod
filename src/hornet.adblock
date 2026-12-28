@@ -26,6 +26,9 @@ read_profiles() {
 }
 
 if [ "$1" = domains ]; then
+	if [ -n "$HORNET_ACTIVE" ]; then
+		printf '%s\n' "$HORNET_ACTIVE" | awk -F '\t' 'NR==FNR {a[$1]=1;next} $1 in a {print $4}' - "$catalog" | tr ' ' '\n'
+	fi
 	[ -s "$selection" ] || exit 0
 	if grep -Fxq "@ads" "$selection"; then
 		read_profiles

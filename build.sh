@@ -5,7 +5,7 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.5.4
+v=4.5.5
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -38,6 +38,7 @@ for hook in ctrl/postinst post-install post-upgrade; do
  cat patched > "$hook"
  grep -q hornet-block.selection "$hook"
 done
+install -m755 "$src/clock.sh" data/usr/libexec/hornet-clock
 res=data/www/luci-static/resources
 install -m755 "$src/hornet.adblock" data/usr/libexec/rpcd/
 install -m755 "$src/adblock.sh" data/usr/bin/
@@ -45,7 +46,7 @@ install -m755 "$src/adblock.init" data/etc/init.d/adblock
 install -m644 "$src/access.json" data/usr/share/rpcd/acl.d/luci-app-adblock.json
 install -m644 "$src/groups.awk" data/usr/share/hornet-adblock/
 install -m644 "$src/luci-app-adblock.json" data/usr/share/luci/menu.d/
-install -m644 "$src/block.js" "$src/overview.js" "$src/settings.js" "$res/view/adblock/"
+install -m644 "$src/block.js" "$src/overview.js" "$src/settings.js" "$src/checker.js" "$res/view/adblock/"
 install -m644 "$src"/design.* "$res/hornet-adblock/"
 desc='Adblock Mod for LuCI with editable Basic, Balanced and Strict DNS profiles.'
 sed -i "s/^Version:.*/Version: $v/;s/^Description:.*/Description: $desc/;s/^Installed-Size:.*/Installed-Size: $(du -sb data|cut -f1)/" ctrl/control
@@ -58,6 +59,8 @@ pack -C data . > data.tar.gz
 pack ./control.tar.gz ./data.tar.gz ./debian-binary > "$out/Adblock-mod-$v.ipk"
 cp -a base/lib/apk data/lib/
 echo /usr/share/hornet-adblock/groups.awk >> data/lib/apk/packages/hornet-adblock.list
+echo /usr/libexec/hornet-clock >> data/lib/apk/packages/hornet-adblock.list
+echo /www/luci-static/resources/view/adblock/checker.js >> data/lib/apk/packages/hornet-adblock.list
 echo /www/luci-static/resources/view/adblock/settings.js >> data/lib/apk/packages/hornet-adblock.list
 find data -exec touch -d @1798156800 {} +
 "$apk" mkpkg --files data -I 'name:hornet-adblock' -I "version:$v" -I 'arch:noarch' \

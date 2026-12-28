@@ -2,6 +2,8 @@
 'require view';
 'require rpc';
 'require fs';
+'require uci';
+'require ui';
 'require hornet-adblock.design as design';
 
 const tr=design.tr;
@@ -34,7 +36,7 @@ const key=line=>line.trim().split(/\s+/)[0].toLowerCase().replace(/\.$/,'');
 const names=text=>new Set(text.split('\n').map(key).filter(d=>d&&!d.startsWith('#')));
 
 function workspace(services,state,loaded){
- const labels=['Services','Allowlist','Blocklist'].map(tr);
+ const labels=['Services','Allowlist','Blocklist','Schedules'].map(tr);
  const tabs=E('div',{class:'hab-tabs',role:'group','aria-label':tr('Blocked Services')});
  const panel=E('div',{class:'hab-domains'});
  const buttons=labels.map((label,i)=>design.button(label,()=>open(i)));
@@ -46,7 +48,7 @@ function workspace(services,state,loaded){
    b.setAttribute('aria-pressed',String(i===active));
    b.disabled=busy;
    b.replaceChildren(document.createTextNode(labels[i]));
-   if(i&&base)b.append(E('span',{},String(names(base[i-1]).size)));
+   if(i&&i<3&&base)b.append(E('span',{},String(names(base[i-1]).size)));
   });
  }
  function open(i){
@@ -54,8 +56,57 @@ function workspace(services,state,loaded){
   dirty=false;active=i;counts();services.hidden=!!i;panel.hidden=!i;
   panel.replaceChildren();
   if(!i)return;
+  if(i===3){schedule();return}
   if(!base){panel.append(E('p',{},tr('Cannot read domain lists. Refresh to retry.')));return}
   editor(i-1);
+ }
+ function schedule(){
+  const choices=state.services.filter(s=>/^[a-z0-9_-]+$/.test(s.id)).sort((a,b)=>a.name.localeCompare(b.name));
+  const service=E('select',{'aria-label':tr('Service')},choices.map(s=>E('option',{value:s.id},s.name)));
+  const days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((label,i)=>{
+   const b=design.button(tr(label),()=>b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true')));
+   b.setAttribute('aria-pressed',String(i<5));return b;
+  });
+  const [start,end]=['22:00','07:00'].map((value,i)=>E('input',{type:'time',value,'aria-label':tr(i?'End':'Start')}));
+  const minutes=v=>v?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
+  const time=v=>String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');
+  const rules=L.toArray(uci.get('adblock','global','adb_schedule')).slice();
+  const list=E('div'),note=E('p',{role:'status'});
+  const valid=r=>{
+   const [id,d,a,b]=r.split(':');
+   return /^[a-z0-9_-]+:[0-6]{1,7}:\d{1,4}:\d{1,4}$/.test(r)&&choices.some(s=>s.id===id)&&+a<1440&&+b<1440&&+a!==+b;
+  };
+  const add=design.button(tr('Add schedule'),()=>{
+   const d=days.map((b,i)=>b.getAttribute('aria-pressed')==='true'?i:'').join('');
+   const r=[service.value,d,minutes(start.value),minutes(end.value)].join(':');
+   if(!valid(r)||rules.includes(r)){note.textContent=tr('Choose days and different times. Avoid duplicates.');return}
+   rules.push(r);dirty=true;draw();
+  });
+  const save=design.button(tr('Save changes'),async()=>{
+   if(!rules.every(valid)||!confirm(tr('Save all pending settings and reload?')))return;
+   busy=true;counts();draw();
+   try{
+    if(rules.length)uci.set('adblock','global','adb_schedule',rules);
+    else uci.unset('adblock','global','adb_schedule');
+    await uci.save();await design.applyChanges(ui);dirty=false;
+    if(uci.get('adblock','global','adb_enabled')==='1')await fs.exec_direct('/etc/init.d/adblock',['reload']);
+    note.textContent=tr('Saved');
+   }catch(e){note.textContent=e.message}finally{busy=false;counts();draw()}
+  },true);
+  function draw(){
+   add.disabled=busy||!L.hasViewPermission();save.disabled=add.disabled||!dirty;
+   list.replaceChildren(...rules.map((r,i)=>{
+    const [id,d,a,b]=r.split(':');
+    const remove=design.button(tr('Remove'),()=>{rules.splice(i,1);dirty=true;draw()});
+    remove.disabled=add.disabled;
+    const label=valid(r)?choices.find(s=>s.id===id).name+' · '+[...d].map(n=>days[n].textContent).join(' ')+' · '+time(a)+' – '+time(b)+(+a>+b?' (+1)':''):r;
+    return E('div',{class:'hab-row'},[E('span',{},label),remove]);
+   }));
+  }
+  panel.append(E('section',{class:'hab-box hab-clock'},[E('h3',{},tr('Scheduled blocking')),
+   E('p',{},tr('Router time. Manual blocks stay active outside schedules.')),service,E('div',{class:'hab-days'},days),
+   E('div',{class:'hab-quick'},[E('label',{},[tr('Start'),start]),E('label',{},[tr('End'),end])]),add,list,note,save]));
+  draw();
  }
  function editor(index){
   const allow=index===0,other=names(base[1-index]);
@@ -195,11 +246,14 @@ function workspace(services,state,loaded){
   if(index&&state.manual?.length)note(tr('Legacy rules still active')+' · '+state.manual.join(', '));
  }
  counts();panel.hidden=true;
+ if(location.hash==='#allowlist')open(1);
+ if(location.hash==='#blocklist')open(2);
  return [tabs,services,panel];
 }
 
 return view.extend({
  async load(){
+  await uci.load("adblock");
   const [state,lists]=await Promise.all([getState(),readLists().catch(()=>null)]);
   return Object.assign(state,{lists});
  },

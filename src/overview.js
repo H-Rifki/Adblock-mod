@@ -71,6 +71,29 @@ const recovery=box('Auto recovery',[
  row(tr('Auto Restore'),restore),row(tr('Auto Retry'),retry),row(tr('Retry interval'),retries),saveRecovery,
  row(tr('Backup'),backupSize),backupAt,E('div',{class:'hab-actions'},[snapshot,recover]),recoveryNote
 ]);
+const historyList=E('div'),delta=E('small'),success=E('small'),toast=E('small',{role:'status'});
+const historyBox=box('Notifications',[historyList]);
+historyBox.hidden=true;
+let lastGood=0,toastTimer;
+function notify(message){
+ if(setting('adb_notify','1')==='0')return;
+ toast.textContent=message;clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>toast.textContent='',6000);
+}
+function events(raw){
+ const rows=raw.split('\n').filter(s=>s.startsWith('event ')).map(s=>s.trim().split(/\s+/));
+ historyList.replaceChildren(...rows.map(([,stamp,action,n,...flags])=>
+  row(new Date(stamp*1000).toLocaleString(),E('span',{},[action,...flags,Number(n).toLocaleString('en')].join(' · ')))));
+ if(!rows.length)historyList.textContent=tr('No recent status');
+ lastGood=Number(rows.find(r=>r.length===4)?.[1]||0);
+ const diff=rows.length>1?rows[0][3]-rows[1][3]:0;
+ delta.textContent=diff?(diff>0?'+':'')+diff.toLocaleString('en'):'';
+}
+const quick=E('div',{class:'hab-quick'},[
+ design.button(tr('Domain Checker'),()=>{location.href=L.url('admin','tools','adblock','more','checker')}),
+ design.button(tr('Notifications'),()=>{historyBox.hidden=!historyBox.hidden;if(!historyBox.hidden)readDashboard()}),
+ design.button(tr('Settings'),()=>{location.href=L.url('admin','tools','adblock','settings')})
+]);
 let lastFetch=0,reading=false;
 async function readDashboard(){
  if(reading)return;
@@ -79,6 +102,7 @@ async function readDashboard(){
   const raw=await fs.exec_direct('/usr/bin/adblock.sh',['dashboard']);
   const [kind,n,size,stamp]=raw.split('\n',1)[0].split(' ');
   if(kind!=='backup')throw new Error('No dashboard data');
+  events(raw);
   backupSize.textContent=+n?n+' · '+(+size/1048576).toFixed(2)+' MiB':tr('No saved lists');
   backupAt.textContent=+stamp?new Date(stamp*1000).toLocaleString():'';
   recover.disabled=!writable||!+n||status.dataset.phase!=='enabled';
@@ -161,20 +185,29 @@ function renderStatus(info,active,phase){
  const healthMap=Object.fromEntries((info?.feed_health||'').trim().split(/\s+/).filter(Boolean).map(v=>v.split('=')));
  const ids=[...new Set([...active,...Object.keys(healthMap),...L.toArray(setting('adb_feed',[]))])];
  const states={restored:'Restored',failed:'Failed',updated:'Updated',retrying:'Retrying',disabled:'Disabled',active:'Active'};
+ const counts=Object.fromEntries((info?.feed_counts||'').trim().split(/\s+/).map(pair=>pair.split('=')));
+ const failed=Object.values(healthMap).includes('failed');
+ const cached=Object.values(healthMap).includes('restored');
+ status.dataset.health=phase==='enabled'?(failed?'failed':cached?'cached':'ok'):'';
+ if(phase==='enabled'&&(failed||cached))status.textContent=tr(failed?'Partial protection':'Backup active');
+ const age=Math.floor((Date.now()/1000-lastGood)/60);
+ success.textContent=lastGood&&age>=0?tr('Last successful update')+' · '+(age<1?tr('just now'):age<60?age+' min':Math.floor(age/60)+' h'):'';
  let good=0;
  health.replaceChildren(...ids.map(id=>{
   let state=phase==='running'?'retrying':phase!=='enabled'?'disabled':healthMap[id]||(active.includes(id)?'active':'disabled');
   if(['restored','updated','active'].includes(state))good++;
-  return row(feedNames.get(id)||id,E('b',{class:'hab-badge','data-state':state},tr(states[state]||'Failed')))
+  const name=feedNames.get(id)||id;
+  return row(counts[id]?E('span',{title:tr('Before deduplication')},name+' · '+Number(counts[id]).toLocaleString('en')):name,E('b',{class:'hab-badge','data-state':state},tr(states[state]||'Failed')))
  }));
  if(ids.length)feedsTotal.textContent=good+' / '+ids.length;
  const run=info?.last_run||'',match=run.match(/mode: ([^,]+), ([^,]+), duration: ([^,]+)/);
  healthNote.textContent=info?.retry_pending?tr('Retrying')+' · '+info.retry_pending:'';
+ if(info?.smart_guard?.trim())healthNote.textContent=tr('Smart Protection · previous list retained')+' · '+info.smart_guard;
  if(match){
   const [,action,stamp,duration]=match,when=stamp.slice(0,16).replace('T',' ');
   detail.textContent=tr('Last update')+' · '+when;
   last.textContent=action+' · '+duration;
-  if(run!==previousRun){previousRun=run;lastFetch=0}
+  if(run!==previousRun){if(previousRun&&phase==='enabled')notify(status.textContent+' · '+action);previousRun=run;lastFetch=0}
  }else{detail.textContent='';last.textContent=''}
  backend.textContent=info?.dns_backend?.split(' ')[0]||'—';
  totalMemory.textContent=info?.dns_backend?.split(', ').pop()?.match(/[\d.]+ MB/)?.[0]||'';
@@ -220,7 +253,7 @@ power.onchange=async()=>{
 };
 updatePower('');
 
-const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.4')]),reload]),powerRow,powerNote,profileRow,currentProfile,row(detail,last)]);
+const summary=design.hero([E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},['HORNET ',E('em',{},'ADBLOCK')]),E('small',{},'Adblock-mod  /  v4.5.5')]),reload]),powerRow,powerNote,profileRow,currentProfile,row(detail,last),success,quick,toast,historyBox]);
 
 let feeds={};
 for(const text of result.slice(0,2)){
@@ -305,14 +338,15 @@ const stats = E('div', { class: 'hab-metrics' }, [
 	design.metric(tr('Blocked domains'), domains), feedTile,
 	dnsTile
 ]);
-poll.add(() => L.resolveDefault(fs.read_direct('/var/run/adb_runtime.json'), '').then(raw => {
+stats.firstElementChild.append(delta);
+poll.add(() => document.hidden?Promise.resolve():L.resolveDefault(fs.read_direct('/var/run/adb_runtime.json'), '').then(raw => {
 	let info;
 	try { info = JSON.parse(raw); } catch (error) { info = null; }
 	if (!document.contains(status)) return;
 	const phase = info?.adblock_status || '';
 	status.dataset.phase = phase;
 	status.textContent = labels[phase] || (phase || _('No recent status'));
-	domains.textContent = info?.blocked_domains ?? '—';
+	const before=domains.textContent;
 	const active = Array.isArray(info?.active_feeds) ? info.active_feeds.filter(id => id && id !== '-') : [];
 	feedsTotal.textContent = info ? String(active.length) : '—';
 	if (active.join() !== liveFeeds.join()) {
@@ -320,6 +354,8 @@ poll.add(() => L.resolveDefault(fs.read_direct('/var/run/adb_runtime.json'), '')
 		if (!panel.hidden) fillFeeds();
 	}
 	renderStatus(info,active,phase);
+ if(before!==domains.textContent&&phase==='enabled'&&!domains.closest('[data-performance=true],[data-still=true]')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+  domains.animate?.([{opacity:.4},{opacity:1}],{duration:350});
  updatePower(phase);
  if(pendingUntil)status.textContent=tr('Updating');
  if(pendingUntil || !powered || phase==='disabled' || phase==='stopped')domains.textContent=feedsTotal.textContent='—';

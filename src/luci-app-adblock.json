@@ -55,6 +55,11 @@
       "type": "firstchild"
     }
   },
+  "admin/tools/adblock/more/checker": {
+    "title": "Domain Checker",
+    "order": 35,
+    "action": { "type": "view", "path": "adblock/checker" }
+  },
   "admin/tools/adblock/more/feeds": {
     "title": "Custom Feeds",
     "order": 40,
