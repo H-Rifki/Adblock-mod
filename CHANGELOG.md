@@ -2,6 +2,14 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.5.0 — Hornet dashboard and Blocked Services (test build)
+
+- Overview shows feed health, protection presets, recent activity and recovery settings. DNS statistics require an existing DNS report. No capture is enabled by the dashboard.
+- Added manual feed backup and restore, plus automatic recovery controls with 15, 30, 60 or 120 second retry intervals.
+- Blocked Services adds category counts, a blocked-only filter and confirmation for category actions. The bundled service rules remain unchanged.
+- Added responsive styling and Malay labels for key controls. Advanced settings retain LuCI translations.
+- Tested with local fixtures and Chromium. Router validation is pending.
+
 ## v4.4.5 — Auto Restore and Auto Retry (test build)
 
 ### Added

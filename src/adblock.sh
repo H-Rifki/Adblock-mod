@@ -20,6 +20,9 @@ adb_dnstimeout="20"
 adb_safesearch="0"
 adb_report="0"
 adb_trigger=""
+adb_autorestore=1
+adb_autoretry=1
+adb_retryseconds=30
 adb_triggerdelay="5"
 adb_mail="0"
 adb_jail="0"
@@ -741,6 +744,9 @@ f_snapshot_save() {
 f_cached_feed() {
 	local path
 	for path in "$feed_ram" "$feed_disk"; do
+		if [ "$path" = "$feed_disk" ] && [ "$adb_autorestore" != 1 ] && [ "$adb_action" != restore ]; then continue; fi
+		if [ "$adb_action" = restore ] && [ "$path" = "$feed_ram" ] && [ -s "$feed_disk" ] &&
+			"$adb_zcatcmd" "$feed_disk" >/dev/null 2>&1; then continue; fi
 		[ -s "$path" ] || continue
 		if [ "$path" = "$feed_ram" ] && [ "$(cat "$feed_ram.key" 2>/dev/null)" != "$key" ]; then continue; fi
 		if "$adb_zcatcmd" "$path" >"$src_tmpfile" 2>/dev/null && [ -s "$src_tmpfile" ]; then
@@ -764,9 +770,10 @@ f_pending() {
 f_cached_start() {
 	local probe
 	case "$adb_action" in
-		boot|start|restart|resume)
+		boot|start|restart|resume|restore)
 			if f_cached_feed; then
-				f_pending
+				: >"$adb_tmpdir/restored.$src_name"
+				[ "$adb_action" = restore ] || f_pending
 				return 0
 			fi
 			# Cold boot without DNS: avoid blocking local rules on fetch timeouts.
@@ -794,7 +801,8 @@ f_cached_start() {
 f_retry_wait() {
 	local n=0 host
 	while :; do
-		sleep 30 || return 1
+		case "$adb_retryseconds" in 15|30|60|120) ;; *) adb_retryseconds=30 ;; esac
+		sleep "$adb_retryseconds" || return 1
 		[ "$(uci -q get adblock.global.adb_enabled)" = 1 ] || return 1
 		/etc/init.d/adblock enabled || return 1
 		[ ! -s "$adb_pidfile" ] || return 1
@@ -1270,6 +1278,8 @@ f_jsnup() {
 	json_add_string "run_ifaces" "trigger: ${adb_trigger:-"-"}, report: ${adb_repiface:-"-"}"
 	json_add_string "run_directories" "base: ${adb_basedir}, dns: ${adb_dnsdir}, backup: ${adb_backupdir}, report: ${adb_reportdir}, jail: ${adb_jaildir:-"-"}"
 	json_add_string "run_flags" "shift: $(f_char ${adb_dnsshift}), custom feed: $(f_char ${custom_feed}), force: $(f_char ${adb_dnsforce}), flush: $(f_char ${adb_dnsflush}), tld: $(f_char ${adb_tld}), search: $(f_char ${adb_safesearch}), report: $(f_char ${adb_report}), mail: $(f_char ${adb_mail}), jail: $(f_char ${adb_jail})"
+	[ "$adb_autoretry" = 1 ] && json_add_string "retry_pending" "${adb_pending# }"
+	json_add_string "feed_health" "${adb_health:-}"
 	json_add_string "last_run" "${runtime:-"-"}"
 	json_add_string "system_info" "cores: ${adb_cores}, fetch: ${adb_fetchcmd##*/}, ${adb_sysver}"
 	json_dump >"${adb_rtfile}"
@@ -1298,7 +1308,7 @@ f_log() {
 # main function for blocklist processing
 #
 f_main() {
-	local feed_disk feed_ram key host file failed
+	local feed_disk feed_ram key host file failed state
 	adb_pending=""
 	adb_hosts=""
 	local src_tmpload src_tmpfile src_name src_rset src_url src_cat src_item src_list src_entries src_suffix src_rc entry cnt
@@ -1484,6 +1494,19 @@ f_main() {
 		host="${host%%/*}"
 		adb_hosts="$adb_hosts ${host%%:*}"
 	done
+	adb_health=""
+	for file in $adb_feed; do
+		if [ -s "$adb_tmpfile.$file" ]; then
+			if [ -f "$adb_tmpdir/restored.$file" ] || [ -f "$adb_tmpdir/pending.$file" ]; then
+				state=restored
+			else
+				state=updated
+			fi
+		else
+			state=failed
+		fi
+		adb_health="$adb_health $file=$state"
+	done
 	if [ "$adb_action" = retry ] && [ -n "$adb_pending" ]; then
 		set -- "$adb_tmpdir"/fresh.*
 		if [ ! -f "$1" ]; then
@@ -1503,6 +1526,10 @@ f_main() {
 	chown "${adb_dnsuser}" "${adb_finaldir}/${adb_dnsfile}" 2>/dev/null
 	if f_dnsup; then
 		f_sync_passwall2_dns
+		{
+			printf 'event %s %s %s\n' "$(date +%s)" "$adb_action" "$adb_cnt"
+			head -n 3 ${adb_pidfile%/*}/hornet-adblock.events 2>/dev/null
+		} >"${adb_pidfile%/*}/hornet-adblock.events.$$" && mv "${adb_pidfile%/*}/hornet-adblock.events.$$" ${adb_pidfile%/*}/hornet-adblock.events
 		for file in "$adb_tmpdir"/save.*; do
 			[ -s "$file" ] || continue
 			read -r feed_disk <"$file"
@@ -1761,6 +1788,71 @@ adb_dumpcmd="$(f_cmd tcpdump optional)"
 adb_mailcmd="$(f_cmd msmtp optional)"
 adb_logreadcmd="$(f_cmd logread optional)"
 
+# These two ACL endpoints never run the startup routine or change DNS settings.
+f_manual_backup() {
+	local name key src count=0 skipped=0
+	[ ! -s "$adb_pidfile" ] || return 1
+	for name in $adb_feed; do
+		case "$name" in *[!a-zA-Z0-9_-]*) continue ;; esac
+		src="$adb_backupdir/adb_list.$name.gz"
+		key="$(cat "$src.key" 2>/dev/null)"
+		case "$key" in *[!0-9a-f]*) continue ;; esac
+		if [ "${#key}" = 64 ] && "$adb_zcatcmd" "$src" >/dev/null 2>&1 && f_snapshot_save "$src" "$adb_store/$key.gz"; then
+			count=$((count+1))
+		else
+			skipped=$((skipped+1))
+		fi
+	done
+	[ "$count" -gt 0 ] || return 1
+	printf '%s %s\n' "$count" "$skipped"
+}
+
+f_dashboard() {
+	local name key file size=0 count=0 last=0 stamp report
+	for name in $adb_feed; do
+		case "$name" in *[!a-zA-Z0-9_-]*) continue ;; esac
+		key="$(cat "$adb_backupdir/adb_list.$name.gz.key" 2>/dev/null)"
+		case "$key" in *[!0-9a-f]*) continue ;; esac
+		[ "${#key}" = 64 ] || continue
+		file="$adb_store/$key.gz"
+		[ -s "$file" ] || continue
+		stamp="$(stat -c %Y "$file" 2>/dev/null)"
+		size=$((size+$(wc -c <"$file")))
+		count=$((count+1))
+		[ "${stamp:-0}" -gt "$last" ] && last="$stamp"
+	done
+	printf 'backup %s %s %s\n' "$count" "$size" "$last"
+	[ ! -f "${adb_pidfile%/*}/hornet-adblock.events" ] || cat "${adb_pidfile%/*}/hornet-adblock.events"
+	[ "$adb_report" = 1 ] || return 0
+	report="$adb_reportdir/adb_report.srt"
+	[ -s "$report" ] || return 0
+	# NX is an estimate. Never return client IPs or raw queries.
+	"$adb_awkcmd" -v now="$(date +%s)" '
+	$5=="NX" || $5=="OK" {
+		d=$1" "$2; gsub(/[-:]/," ",d); at=mktime(d)
+		if(at<=now-86400 || at>now)next
+		total++;if(at>latest)latest=at
+		if($5=="NX"){
+			b++;h[23-int((now-at)/3600)]++
+			if($4~/^[a-zA-Z0-9_.-]+$/)hosts[$4]++
+		}
+	}
+	END {
+		if(!total)exit
+		print "dns",total,b+0,latest
+		printf "hours";for(i=0;i<24;i++)printf " %d",h[i];print ""
+		for(i=1;i<=3;i++){
+			best="";for(k in hosts)if(hosts[k]>hosts[best])best=k
+			if(!best)break
+			print "top",best,hosts[best];delete hosts[best]
+		}
+	}' "$report"
+}
+case "$adb_action" in
+	dashboard) f_conf; f_dashboard; exit $? ;;
+	backup) f_conf; f_manual_backup; exit $? ;;
+esac
+
 # handle different adblock actions
 #
 f_load
@@ -1781,14 +1873,14 @@ case "${adb_action}" in
 	"query")
 		f_query "${2}"
 		;;
-	"boot" | "start" | "reload" | "restart")
+	"boot" | "start" | "reload" | "restart" | "restore")
 		if [ "$adb_action" = restart ]; then
 			f_jsnup "running"
 			f_rmdns
 		fi
 		f_env
 		f_main
-		while [ -n "$adb_pending" ]; do
+		while [ "$adb_autoretry" = 1 ] && [ -n "$adb_pending" ]; do
 			f_log info "Auto Retry: waiting for connectivity for$adb_pending"
 			f_retry_wait || break
 			adb_wanted="$adb_pending"

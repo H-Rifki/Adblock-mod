@@ -22,7 +22,7 @@ with sync_playwright() as p:
     for name in ('design','block'):
         page.evaluate('() => { window.'+name+'=(function(){'+Path('src/'+name+'.js').read_text()+'})(); }')
     page.evaluate("""() => document.body.append(block.render({services:[{id:'youtube',category:'stream',name:'YouTube'}],ads_enabled:false}))""")
-    assert page.locator('select').count()==0
+    assert page.locator('.hab-levels select').count()==0
     panel=page.locator('.hab-levels')
     assert not panel.is_visible()
     page.locator('.hab-switch-label input').click()
@@ -39,5 +39,28 @@ with sync_playwright() as p:
     panel.get_by_text('Save changes').click()
     assert page.evaluate('window.last')==['profile:balanced:1110',True]
     assert panel.evaluate("el=>el.scrollWidth<=el.clientWidth+1")
-    print('Mobile UI OK')
+    page.evaluate("""()=>{
+      document.documentElement.dataset.darkmode='true';
+      document.body.style='background:#090d12;font:14px Arial;margin:12px';
+      const services=[{id:'youtube',category:'stream',name:'YouTube'},{id:'tiktok',category:'social',name:'TikTok'},{id:'instagram',category:'social',name:'Instagram'}];
+      document.body.replaceChildren(block.render({services,ads_enabled:true,level:'balanced'}))
+    }""")
+    for width in [320,390,1320]:
+        page.set_viewport_size({'width':width,'height':980})
+        assert page.evaluate("document.body.scrollWidth<=innerWidth")
+        page.screenshot(path='/tmp/services'+str(width)+'.png')
+    page.get_by_placeholder('Search services').fill('tik')
+    page.locator('.hab-services input').click()
+    assert page.evaluate('window.last')==['tiktok',True]
+    page.get_by_role('button',name='Blocked 1').click()
+    assert page.locator('.hab-services .hab-row').count()==1
+    page.locator('.hab-category').nth(4).click()
+    page.once('dialog',lambda d:d.dismiss())
+    page.get_by_text('Block category',exact=True).click()
+    assert page.evaluate('window.last')==['tiktok',True]
+    page.once('dialog',lambda d:d.accept())
+    page.get_by_text('Block category',exact=True).click()
+    assert page.evaluate('window.last')==['social',True]
+    assert page.locator('.hab-services [data-blocked=true]').count()==2
+    print('Mobile UI, search, blocked filter, category confirmation OK')
     browser.close()

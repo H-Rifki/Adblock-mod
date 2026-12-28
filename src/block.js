@@ -3,25 +3,26 @@
 'require rpc';
 'require hornet-adblock.design as design';
 
+const tr=design.tr;
 const getState = rpc.declare({ object: 'hornet.adblock', method: 'get', expect: { '': {} }, reject: true });
 const setState = rpc.declare({
 	object: 'hornet.adblock', method: 'set', params: ['id', 'enabled'], expect: { '': {} }, reject: true
 });
 
 const groups = [
-	['browser', _('Browser'), '◎'], ['stream', _('Stream'), '▶'],
-	['gaming', _('Gamers'), '◆'], ['shop', _('Shop'), '▣'],
-	['social', _('Social & Chat'), '◉'], ['ai', _('AI'), '✦'],
-	['cloud', _('Cloud'), '☁'], ['other', _('Other'), '⋯']
+	['browser', tr('Browser'), '◎'], ['stream', tr('Stream'), '▶'],
+	['gaming', tr('Gamers'), '◆'], ['shop', tr('Shop'), '▣'],
+	['social', tr('Social & Chat'), '◉'], ['ai', tr('AI'), '✦'],
+	['cloud', tr('Cloud'), '☁'], ['other', tr('Other'), '⋯']
 ];
 const errors = {
-	busy: _('Adblock is updating. Try again when it finishes.'),
-	service_disabled: _('Enable the Adblock service in System → Startup first.'),
-	storage: _('Could not write the selection.'),
-	config: _('Could not enable Adblock.'),
-	reload: _('Adblock could not reload. The change was rolled back.'),
-	invalid: _('This service is not valid.'),
-	invalid_domain: _('Enter a valid domain such as example.com.')
+	busy: tr('Adblock is updating. Try again when it finishes.'),
+	service_disabled: tr('Enable the Adblock service in System → Startup first.'),
+	storage: tr('Could not write the selection.'),
+	config: tr('Could not enable Adblock.'),
+	reload: tr('Adblock could not reload. The change was rolled back.'),
+	invalid: tr('This service is not valid.'),
+	invalid_domain: tr('Enter a valid domain such as example.com.')
 };
 
 return view.extend({
@@ -29,22 +30,30 @@ return view.extend({
 
 	render(initial) {
 		if (!Array.isArray(initial.services) || !initial.services.length)
-			throw new Error(_('Could not load the service list.'));
+			throw new Error(tr('Could not load the service list.'));
 
 		let state = initial;
 		let busy = false;
-		let category = 'stream';
+		let category = 'stream', onlyBlocked=false;
+		const count=E('small',{class:'hab-summary-count'});
+		const all=design.button(tr('All services'),()=>{onlyBlocked=false;search.value='';update()});
+		const blocked=design.button(tr('Blocked'),()=>{onlyBlocked=true;search.value='';update()});
+		const bulk=on=>{
+			const n=state.services.filter(s=>s.category===category).length;
+			if(window.confirm(tr('Apply this action to %s services?').replace('%s',n)+' '+(on?tr('Block category'):tr('Unblock category'))))
+				return change(category,on);
+		};
 		const canWrite = L.hasViewPermission();
 		const feedback = E('p', { class: 'hab-status', role: 'status', 'aria-live': 'polite' });
 		const search = E('input', { type: 'search', class: 'hab-search cbi-input-text',
-			placeholder: _('Search services'), 'aria-label': _('Search services') });
-		const list = E('div', { class: 'hab-list' });
+			placeholder: tr('Search services'), 'aria-label': tr('Search services') });
+		const list = E('div', { class: 'hab-list hab-services' });
 		const heading = E('h3');
 		const ads = E('input', { type: 'checkbox', role: 'switch', class: 'hab-switch' });
 		const presets = {
-			basic: [_('Basic'), '1000', _('Common advertising domains.')],
-			balanced: [_('Balanced'), '1110', _('Common ads, mobile ad networks and trackers.')],
-			strict: [_('Strict'), '1111', _('All bundled ad domains. Some sites or apps may stop working.')]
+			basic: [tr('Basic'), '1000', tr('Common advertising domains.')],
+			balanced: [tr('Balanced'), '1110', tr('Common ads, mobile ad networks and trackers.')],
+			strict: [tr('Strict'), '1111', tr('All bundled ad domains. Some sites or apps may stop working.')]
 		};
 		const levels = Object.keys(presets);
 		let active = levels.includes(state.level) ? state.level : 'balanced';
@@ -57,7 +66,7 @@ return view.extend({
 		const summary = E('summary');
 		const description = E('p');
 		const status = E('p', { role: 'status' });
-		const labels = [_('Website ads'), _('Mobile ad networks'), _('Ad trackers'), _('Extra ad domains')];
+		const labels = [tr('Website ads'), tr('Mobile ad networks'), tr('Ad trackers'), tr('Extra ad domains')];
 		const switches = labels.map((label, index) => {
 			const input = E('input', { type: 'checkbox', role: 'switch', class: 'hab-switch' });
 			input.addEventListener('change', () => {
@@ -72,11 +81,11 @@ return view.extend({
 			current = key;
 			refreshProfiles();
 		}));
-		const reset = design.button(_('Reset'), () => {
+		const reset = design.button(tr('Reset'), () => {
 			drafts[current] = presets[current][1];
 			refreshProfiles();
 		});
-		const save = design.button(_('Save changes'), async () => {
+		const save = design.button(tr('Save changes'), async () => {
 			const key = current;
 			const mask = drafts[key];
 			if (await change('profile:' + key + ':' + mask, true)) {
@@ -86,7 +95,7 @@ return view.extend({
 			}
 		}, true);
 		const panel = E('div', { class: 'hab-levels' }, [
-			E('strong', {}, _('Blocking level')),
+			E('strong', {}, tr('Blocking level')),
 			E('div', { class: 'hab-options' }, tabs), description,
 			E('details', {}, [summary, ...switches.map((input, i) =>
 				E('label', { class: 'hab-row' }, [labels[i], input]))]),
@@ -97,6 +106,9 @@ return view.extend({
 			const disabled = busy || !canWrite;
 			tabs.forEach((tab, i) => {
 				tab.disabled = busy;
+				const total=design.entries(drafts[levels[i]]);
+				tab.dataset.count=total;
+				tab.setAttribute('aria-label',presets[levels[i]][0]+' · '+total);
 				tab.setAttribute('aria-pressed', String(levels[i] === current));
 				tab.classList.toggle('hab-primary', levels[i] === current);
 			});
@@ -104,24 +116,24 @@ return view.extend({
 				input.disabled = disabled;
 				input.checked = drafts[current][i] === '1';
 			});
-			summary.textContent = _('Edit') + ' ' + presets[current][0];
+			summary.textContent = tr('Edit') + ' ' + presets[current][0];
 			description.textContent = drafts[current] === presets[current][1] ? presets[current][2] :
-				labels.filter((label, i) => drafts[current][i] === '1').join(', ') || _('No bundled groups selected.');
+				labels.filter((label, i) => drafts[current][i] === '1').join(', ') || tr('No bundled groups selected.');
 			const pending = current !== active || drafts[current] !== saved[current];
-			status.textContent = _('Active') + ': ' + presets[active][0] + (pending ? ' · ' + _('Unsaved changes') : '');
+			status.textContent = tr('Active') + ': ' + presets[active][0] + (pending ? ' · ' + tr('Unsaved changes') : '');
 			reset.disabled = disabled;
 			save.disabled = disabled || !pending;
 		}
-		const groupBtn = design.button(_('Block category'), () => change(category, true), true);
-		const clearBtn = design.button(_('Unblock category'), () => change(category, false));
+		const groupBtn = design.button(tr('Block category'), () => bulk(true));
+		const clearBtn = design.button(tr('Unblock category'), () => bulk(false));
 		const manualRows = E('div', { class: 'hab-list' });
 		const manual = E('input', { class: 'hab-search cbi-input-text', required: true,
-			placeholder: 'example.com', 'aria-label': _('Domain'), maxlength: 253 });
-		const add = E('button', { type: 'submit', class: 'btn hab-btn hab-primary' }, _('Add domain'));
+			placeholder: 'example.com', 'aria-label': tr('Domain'), maxlength: 253 });
+		const add = E('button', { type: 'submit', class: 'btn hab-btn hab-primary' }, tr('Add domain'));
 		const categories = groups.map(([id, label, icon]) => [
 			id, E('button', { type: 'button', class: 'hab-category', 'aria-pressed': 'false',
-				click: () => { category = id; search.value = ''; update(); } }, [
-				E('span', { class: 'hab-category-icon', 'aria-hidden': 'true' }, icon), label
+				click: () => { category = id; onlyBlocked=false; search.value = ''; update(); } }, [
+				E('span', { class: 'hab-category-icon', 'aria-hidden': 'true' }, icon), label,E('small',{},String(initial.services.filter(x=>x.category===id).length))
 			])
 		]);
 
@@ -130,26 +142,32 @@ return view.extend({
 			const icon = E('span', { class: 'hab-icon', 'aria-hidden': 'true' });
 			if (service.icon && /^[a-z0-9_]+$/.test(service.id))
 				icon.style.maskImage = 'url(/luci-static/hornetwrt/service-icons/' + service.id + '.svg)';
-			const name = [service.name];
+			const tag=E('small',{class:'hab-service-state'});
+			const name = [service.name,tag];
 			if (service.id === 'youtube')
-				name.push(E('small', {}, _('Block access to YouTube')));
+				name.push(E('small', {}, tr('Block access to YouTube')));
 			input.addEventListener('change', () => change(service.id, input.checked));
-			return [service.id, { input, row: E('label', { class: 'hab-row' }, [
+			return [service.id, { input, tag, row: E('label', { class: 'hab-row' }, [
 				icon, E('span', { class: 'hab-name' }, name), input
 			]) }];
 		}));
 		const ordered = initial.services.slice().sort((a, b) => a.name.localeCompare(b.name));
-		const empty = E('p', {}, _('No matching services.'));
+		const empty = E('p', {}, tr('No matching services.'));
 
 		function update() {
 			const disabled = busy || !canWrite;
 			const byId = new Map(state.services.map(service => [service.id, service]));
 			const q = search.value.trim().toLowerCase();
 			const selected = ordered.filter(service => service.category === category);
-			const visible = q ? ordered.filter(service => service.name.toLowerCase().includes(q)) : selected;
-			categories.forEach(([id, button]) => button.setAttribute('aria-pressed', String(!q && id === category)));
-			heading.textContent = q ? _('Search results') : groups.find(group => group[0] === category)[1];
-			groupBtn.hidden = clearBtn.hidden = Boolean(q);
+			const n=ordered.filter(s=>s.enabled).length;
+			count.textContent=ordered.length+' '+tr('Services')+'  ·  '+n+' '+tr('Blocked');
+			blocked.textContent=tr('Blocked')+'  '+n;
+			blocked.setAttribute('aria-pressed',String(onlyBlocked));
+			all.setAttribute('aria-pressed',String(!onlyBlocked));
+			const visible = onlyBlocked ? ordered.filter(s=>s.enabled&&s.name.toLowerCase().includes(q)) : q ? ordered.filter(service => service.name.toLowerCase().includes(q)) : selected;
+			categories.forEach(([id, button]) => button.setAttribute('aria-pressed', String(!onlyBlocked && !q && id === category)));
+			heading.textContent = onlyBlocked ? tr('Blocked') : q ? tr('Search results') : groups.find(group => group[0] === category)[1];
+			groupBtn.hidden = clearBtn.hidden = Boolean(q)||onlyBlocked;
 			groupBtn.disabled = disabled || !selected.some(service => !byId.get(service.id)?.enabled);
 			clearBtn.disabled = disabled || !selected.some(service => byId.get(service.id)?.enabled);
 			ads.checked = Boolean(state.ads_enabled);
@@ -158,12 +176,15 @@ return view.extend({
 			rows.forEach((item, id) => {
 				item.input.checked = Boolean(byId.get(id)?.enabled);
 				item.input.disabled = disabled;
+				item.tag.textContent=item.input.checked?tr('Blocked'):tr('Allowed');
+				item.row.dataset.blocked=String(item.input.checked);
 			});
+			empty.textContent=onlyBlocked&&!q?tr('No services blocked'):tr('No matching services.');
 			const entries = visible.map(service => rows.get(service.id).row);
 			if (entries.length !== list.children.length || entries.some((entry, i) => entry !== list.children[i]))
 				list.replaceChildren(...(entries.length ? entries : [empty]));
 			manualRows.replaceChildren(...(state.manual || []).slice().sort().map(domain => {
-				const remove = design.button(_('Remove'), () => change('domain:' + domain, false));
+				const remove = design.button(tr('Remove'), () => change('domain:' + domain, false));
 				remove.disabled = disabled;
 				return E('div', { class: 'hab-row' }, [E('span', { class: 'hab-name' }, domain), remove]);
 			}));
@@ -173,10 +194,10 @@ return view.extend({
 			if (busy || !canWrite) return false;
 			busy = true;
 			update();
-			feedback.textContent = _('Saving…');
+			feedback.textContent = tr('Saving…');
 			try {
 				const reply = await setState(id, enabled);
-				if (!reply.saved) throw new Error(errors[reply.error] || _('Could not save the change.'));
+				if (!reply.saved) throw new Error(errors[reply.error] || tr('Could not save the change.'));
 				if (id === 'ads') state.ads_enabled = enabled;
 				else if (id.startsWith('domain:')) {
 					const set = new Set(state.manual || []);
@@ -187,7 +208,7 @@ return view.extend({
 						if (id === service.id || id === service.category) service.enabled = enabled;
 					});
 				}
-				feedback.textContent = _('Saved. Adblock was asked to reload DNS filtering.');
+				feedback.textContent = tr('Saved. Adblock was asked to reload DNS filtering.');
 				return true;
 			} catch (error) {
 				feedback.textContent = error.message;
@@ -211,15 +232,17 @@ return view.extend({
 			if (await change('domain:' + domain, true)) manual.value = '';
 		});
 		update();
-		return design.page(_('Blocked Services'), [
-			design.hero([E('div', {}, [E('h3', {}, _('Ads')), E('p', {}, _('Block advertising domains on websites and apps.')),
-				E('p', {}, _('YouTube video ads may still appear. Other enabled feeds can also block ads.'))]),
-				E('label', { class: 'hab-switch-label' }, [ads, _('Block ads')]), panel]),
-			feedback, E('p', {}, _('The first enabled rule also starts Adblock with its configured feeds.')),
-			E('div', { class: 'hab-actions' }, [search]),
-			E('h3', {}, _('Categories')), E('div', { class: 'hab-categories' }, categories.map(pair => pair[1])),
+		return design.page(tr('Blocked Services'), [
+			E('div',{class:'hab-banner'},[design.brand(),E('div',{},[E('strong',{},tr('Blocked Services')),count])]),
+			design.hero([E('div', {class:'hab-ad-note'}, [
+				E('p', {}, tr('YouTube video ads may still appear. Other enabled feeds can also block ads.'))]),
+				E('label', { class: 'hab-switch-label' }, [ads, tr('Block ads')]), panel]),
+			feedback, E('p', {}, tr('The first enabled rule also starts Adblock with its configured feeds.')),
+
+			E('h3', {}, tr('Categories')), E('div', { class: 'hab-categories' }, categories.map(pair => pair[1])),
+			E('div',{class:'hab-tools'},[search,E('div',{class:'hab-actions'},[all,blocked])]),
 			E('div', { class: 'hab-actions hab-heading' }, [heading, E('div', { class: 'hab-actions' }, [groupBtn, clearBtn])]),
-			list, E('details', {}, [E('summary', {}, _('Manual service blocks')), form, manualRows])
+			list, E('details', {}, [E('summary', {}, tr('Manual service blocks')), form, manualRows])
 		]);
 	},
 	handleSaveApply: null,

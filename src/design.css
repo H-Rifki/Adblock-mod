@@ -114,3 +114,103 @@
 .hab .hab-feed-panel .hab-actions { flex-wrap:wrap; justify-content:space-between; }
 .hab .hab-feed-rows { max-height:16rem; overflow:auto; overflow-wrap:anywhere; margin-bottom:.6rem; }
 .hab .hab-feed-panel p:empty { display:none; }
+
+/* 4.5.0 — inherit Hornet's motion and colour choices, also work without it. */
+.hab {
+ --hab-accent:var(--accent,#ffb527);--hab-on:#16191d;--hab-radius:16px;
+ --hab-panel:#ffffffed;--hab-line:#d2dae3;--hab-ink:#192231;--muted:#526173;
+ --ok:#087954;--bad:#ba2a40;--warn:#8a5200;--cool:#225bae;
+ --wash:color-mix(in srgb,var(--hab-ink) 5%,var(--hab-panel));
+ --hab-raised:var(--hab-panel);--hab-hero:var(--hab-panel);
+ background:transparent;line-height:1.4;isolation:isolate;
+}
+:root[data-darkmode=true] .hab,.hab[data-dark=true]{
+ --hab-panel:#15191ff2;--hab-line:#3b424c;--hab-ink:#f6f8fc;
+ --muted:#bdc5d1;--ok:#52e5ad;--bad:#ff7586;--warn:var(--hab-accent);--cool:#83b7ff;
+ color-scheme:dark
+}
+.hab * {box-sizing:border-box}
+.hab .hab-dashboard,.hab .hab-stack{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:14px}
+.hab .hab-dashboard{margin:0 0 18px}
+.hab .hab-box,.hab .hab-banner,.hab .hab-hero,.hab .hab-feed-panel,.hab .hab-metric,.hab .hab-services{
+ border:1px solid var(--hab-line);border-radius:16px;background:linear-gradient(135deg,var(--wash),var(--hab-panel));padding:16px;min-width:0;
+ box-shadow:inset 0 1px 0 #ffffff0f,0 4px 13px #0000000a;overflow-wrap:anywhere
+}
+.hab .hab-box h3,.hab .hab-hero h3{font-size:17px;line-height:1.35;font-weight:680;margin:0 0 10px;padding:0;background:none;border:0}
+.hab .hab-box h3:before{content:'';display:inline-block;width:4px;height:.86em;border-radius:3px;background:var(--hab-accent);margin-right:9px}
+.hab .hab-dashboard .hab-hero{display:block}
+.hab .hab-hero:before{background:var(--hab-accent);opacity:.05;pointer-events:none}
+.hab .hab-logo{width:44px;height:42px;flex:none;background:linear-gradient(#ffe269,#ffad0d);
+ clip-path:polygon(0 0,21% 11%,30% 26%,50% 36%,70% 26%,79% 11%,100% 0,82% 15%,50% 68%,18% 15%,0 0,24% 34%,41% 60%,25% 53%,28% 62%,44% 76%,47% 100%,38% 79%,26% 67%,18% 48%,24% 34%,0 0,100% 0,76% 34%,82% 48%,74% 67%,62% 79%,53% 100%,56% 76%,72% 62%,75% 53%,59% 60%,76% 34%,100% 0)}
+.hab .hab-banner{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.hab .hab-hero .hab-banner{padding:0;background:none;box-shadow:none;border:0}
+.hab .hab-banner strong{font-size:clamp(15px,4vw,19px);font-weight:800;letter-spacing:.01em}
+.hab .hab-banner em{color:var(--warn);font-style:normal}
+.hab small,.hab .hab-box>small,.hab .hab-hero p{display:block;color:var(--muted);font-size:12px}
+.hab .hab-banner button{margin-left:auto;min-width:36px;padding:6px 9px}
+.hab .hab-banner button:before{content:'↻';font-size:18px;margin-right:4px}
+.hab .hab-hero .hab-row{min-height:0;padding:7px 0;border:0;flex-wrap:wrap;gap:4px}
+.hab .hab-hero .hab-row:last-child{border-top:1px solid var(--hab-line);padding-bottom:0}
+.hab .hab-profile-tag,.hab .hab-options button{text-transform:capitalize}
+.hab .hab-profile-tag{color:var(--muted);font-size:13px}
+.hab #status:before{display:inline-block;content:'';width:8px;height:8px;border-radius:50%;margin-right:7px;background:currentColor}
+.hab #status[data-phase=enabled],.hab .hab-service-state{color:var(--ok)}
+.hab #status[data-phase=error],.hab [data-blocked=true] .hab-service-state{color:var(--bad)}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-still=true]):not([data-performance=true]) .hab:not([data-still=true]) #status[data-phase=enabled]:before{animation:habPulse 2.1s infinite}
+}
+@keyframes habPulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,currentColor 14%,transparent)}}
+.hab .hab-metrics{gap:8px;align-items:stretch}
+.hab .hab-stack>.hab-metrics{margin:0}
+.hab .hab-metric{display:flex;flex-flow:column;align-items:start;gap:4px;padding:12px 9px;font-size:12px;line-height:1.25;min-width:0;white-space:normal;color:var(--muted)}
+.hab .hab-metric>strong{order:-1;color:var(--hab-ink);font-size:clamp(15px,4.4vw,20px);line-height:1.25;font-weight:700}
+.hab .hab-metric>strong strong{font-size:inherit}
+.hab .hab-feed-tile{position:relative}
+.hab .hab-feed-tile span:last-child{position:absolute;right:7px;top:8px}
+.hab .hab-metric small{font-size:11px}
+.hab .hab-box .hab-row{font-size:14px;gap:8px;min-height:38px;overflow-wrap:anywhere;padding:7px 0}
+.hab .hab-box .hab-row span:first-child{min-width:0}
+.hab .hab-badge{font-weight:620;padding:4px 10px;border-radius:20px;font-size:12px;white-space:nowrap;color:var(--muted);background:color-mix(in srgb,currentColor 11%,transparent)}
+.hab [data-state=updated],.hab [data-state=active]{color:var(--ok)}
+.hab [data-state=failed]{color:var(--bad)}
+.hab [data-state=restored]{color:var(--warn)}
+.hab [data-state=retrying]{color:var(--cool)}
+.hab .hab-box>small:not(:empty){margin:9px 0}
+.hab .hab-box .hab-btn,.hab .hab-btn,.hab select{border-radius:10px;min-height:36px;padding:7px 10px;font-size:13px;font-weight:600;line-height:1.3;height:auto;white-space:normal}
+.hab .hab-btn:disabled{opacity:.58}
+.hab .hab-box .hab-btn:not(.hab-primary){color:var(--warn);background:var(--wash)}
+.hab .hab-box summary{font-weight:650;padding:0}
+.hab .hab-box dl{font-size:13px}
+.hab .hab-box dd{margin:0 0 10px;color:var(--muted)}
+.hab .hab-box .cbi-page-actions{display:flex;flex-wrap:wrap;position:static!important;gap:8px;margin:0!important;padding:0!important;background:none!important;border:0;box-shadow:none}
+.hab .hab-box .cbi-page-actions button{flex:1 1 auto;min-width:0;white-space:normal;font-weight:650;margin:0!important;font-size:13px;line-height:1.25;height:auto;padding:10px;border:0;border-radius:10px;box-shadow:none;text-shadow:none;background:#58dbac!important;color:#13181e!important}
+.hab .hab-box .cbi-page-actions button:first-child{background:#ff7180!important}
+.hab .hab-box #btn_suspend{background:var(--hab-accent)!important}
+.hab .hab-box .cbi-page-actions button:last-child{background:var(--wash)!important;color:var(--hab-ink)!important}
+.hab .hab-chart{height:86px;display:flex;align-items:end;gap:4px}
+.hab .hab-chart i{background:var(--hab-accent);flex:1;border-radius:4px 4px 0 0}
+.hab .hab-options .hab-btn{padding:12px 1px;border-radius:12px;min-width:0;font-weight:650;font-size:13px;background:var(--wash);color:var(--hab-ink)}
+.hab .hab-options .hab-btn:after{content:attr(data-count);display:block;margin-top:7px;font-size:12px;color:var(--muted);font-weight:450}
+.hab .hab-options [aria-pressed=true],.hab .hab-tools [aria-pressed=true],.hab .hab-category[aria-pressed=true]{background:color-mix(in srgb,var(--hab-accent) 14%,var(--hab-panel));border-color:var(--hab-accent);color:var(--warn)}
+.hab .hab-ad-note{order:3;flex:1 1 100%}
+.hab .hab-switch-label{width:100%;flex-direction:row-reverse;justify-content:space-between;font-size:18px;font-weight:650}
+.hab .hab-levels .hab-actions,.hab .hab-box .hab-actions{margin:10px 0 0}
+.hab .hab-levels p:empty,.hab .hab-status:empty{display:none}
+.hab .hab-categories{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.hab .hab-category{border-radius:12px;font-size:12px;min-width:0;overflow-wrap:anywhere}
+.hab .hab-category-icon{color:var(--warn)}
+.hab .hab-tools{margin-top:12px}
+.hab .hab-tools .hab-search{width:100%;border-radius:12px;padding:10px 14px}
+.hab .hab-services{padding:4px 13px}
+.hab .hab-services .hab-row:last-child{border:0}
+.hab .hab-services input.hab-switch:checked{background:#ff6078}
+.hab .hab-services input.hab-switch:checked:before{background:white}
+.hab .hab-credit{font-size:12px;text-align:center;padding:20px;color:var(--muted)}
+.hab>details.hab-box{margin-top:14px}
+@container(min-width:730px){
+ .hab .hab-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hab .hab-categories{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .hab .hab-services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+}
+@container(min-width:1090px){.hab .hab-dashboard{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container(max-width:350px){.hab .hab-metric strong{font-size:14px}.hab .hab-metric{font-size:11px;padding:9px 6px}.hab .hab-banner{gap:6px}.hab .hab-logo{width:30px;height:31px}.hab .hab-category{font-size:11px}}

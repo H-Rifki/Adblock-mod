@@ -89,3 +89,30 @@ test -n "$adb_pending"
 test ! -s "$list"
 test ! -s "$adb_pidfile"
 echo 'PASS: cold boot and corrupt cache'
+# Dashboard and manual snapshot commands are extracted without system startup.
+sed -n '/^f_manual_backup()/,/^case "\$adb_action" in/{ /^case "\$adb_action" in/!p; }' src/adblock.sh >"$root/ui"
+. "$root/ui"
+adb_action=retry;adb_wanted="$adb_pending"
+run
+test -z "$adb_pending"
+rm -f "$adb_store"/*.gz
+test "$(f_manual_backup)" = '3 0'
+adb_reportdir="$root";adb_report=1
+now=$(date '+%Y-%m-%d %H:%M:%S')
+printf '%s private-client alpha.example NX\n%s private-client beta.example OK\n2020-01-01 00:00:00 private-client old.example NX\n' "$now" "$now" >"$root/adb_report.srt"
+f_dashboard >"$root/out"
+grep -q '^backup 3 ' "$root/out"
+grep -q '^dns 2 1 ' "$root/out"
+grep -q '^top alpha.example 1' "$root/out"
+! grep -q 'private-client' "$root/out"
+adb_action=restore; : > "$root/requests"
+run
+test ! -s "$root/requests"
+test -z "$adb_pending"
+test "$(wc -l <"$list")" = 3
+test "$adb_health" = " one=restored two=restored three=restored"
+adb_action=boot;adb_autorestore=0;loops=0
+rm -rf "$adb_backupdir";mkdir "$adb_backupdir"
+run
+test ! -s "$list"
+echo 'PASS: dashboard totals, manual backup, restore and disabled automatic restore'

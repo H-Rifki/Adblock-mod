@@ -5,7 +5,7 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.4.5
+v=4.5.0
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -31,6 +31,8 @@ done
 res=data/www/luci-static/resources
 install -m755 "$src/hornet.adblock" data/usr/libexec/rpcd/
 install -m755 "$src/adblock.sh" data/usr/bin/
+install -m755 "$src/adblock.init" data/etc/init.d/adblock
+install -m644 "$src/access.json" data/usr/share/rpcd/acl.d/luci-app-adblock.json
 install -m644 "$src/groups.awk" data/usr/share/hornet-adblock/
 install -m644 "$src/luci-app-adblock.json" data/usr/share/luci/menu.d/
 install -m644 "$src/block.js" "$src/overview.js" "$res/view/adblock/"
