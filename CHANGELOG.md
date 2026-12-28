@@ -2,6 +2,12 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc4 — Service-specific controls
+
+- Replaced the permanent Telegram panel with a selection-based Blocking Mode panel. Other services and custom domains use DNS filtering.
+- Added automatic status refresh and separated manual blocks, draft schedules and applied DNS schedule state.
+- Verified the 145 selections from the packaged catalog, removal with and without manual rules, and mobile layouts. Kernel enforcement still requires router testing.
+
 ## v4.6.0-rc3 — Telegram filtering
 
 - Existing Telegram selections default to Enhanced for all forwarded clients. Standard retains DNS only. Strict also requests destination-specific conntrack cleanup.
