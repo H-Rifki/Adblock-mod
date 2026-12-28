@@ -1,0 +1,91 @@
+#!/bin/sh
+# Run with BusyBox ash. Stub only network, UCI, jshn and DNS service operations.
+set -e
+root="$(mktemp -d)"
+trap 'rm -rf "$root"' EXIT
+sed '/^# source required system libraries/,$d;s|/etc/init.d/adblock enabled|service_enabled|' src/adblock.sh >"$root/functions"
+. "$root/functions"
+adb_basedir="$root"; adb_store="$root/store"; adb_backupdir="$root/ram"; adb_finaldir="$root/dns"
+mkdir "$adb_backupdir" "$adb_finaldir"
+adb_cores=4; adb_locallist=""; adb_tld=0; adb_dnsdeny=0; adb_pidfile="$root/pid"
+adb_gzipcmd=gzip; adb_zcatcmd=zcat; adb_catcmd=cat; adb_findcmd=find
+adb_wccmd=wc; adb_sedcmd=sed; adb_awkcmd=awk; adb_sortcmd=sort
+adb_feed='one two three'; adb_dnsuser="$(id -un)"; adb_action=reload
+adb_fetchcmd=mock_fetch; adb_feedfile="$root/feeds"; echo x > "$adb_feedfile"
+json_init(){ loaded=0; }
+json_load_file(){ loaded=1; }
+json_select(){ [ "$loaded" = 1 ]; }
+json_get_var(){ case "$1" in src_url) src_url="https://$src_name.test/data";; src_rset) src_rset='{print $1}';; esac; }
+mock_fetch(){
+ echo "$src_name" >> "$root/requests"
+ echo "$src_name.$generation.test" > "$1"
+ [ ! -e "$root/down.$src_name" ]
+}
+f_dnsup(){ echo dns >> "$root/restarts"; }
+f_sync_passwall2_dns(){ :; }
+f_jsnup(){ loaded=0; }
+f_log(){ echo "$*"; }
+run(){
+ set +e
+ f_temp; f_feed_defs; f_main
+ set -e
+}
+generation=old
+run
+list="$adb_finaldir/$adb_dnsfile"
+test "$(wc -l <"$list")" = 3
+test "$(ls "$adb_store"/*.gz|wc -l)" = 3
+cp "$list" "$root/reference"
+rm -rf "$adb_backupdir"; mkdir "$adb_backupdir"
+adb_action=boot; : >"$root/requests"; generation=new
+run
+test ! -s "$root/requests"
+cmp "$root/reference" "$list"
+test -n "$adb_pending"
+sleep(){ test "$1" = 30; loops=$((loops+1)); }
+uci(){ echo "$enabled"; }
+service_enabled(){ return 0; }
+lookup(){ [ "$loops" -ge 2 ]; }
+adb_lookupcmd=lookup; loops=0; enabled=1
+f_retry_wait
+test "$loops" = 2
+enabled=0
+if f_retry_wait; then exit 1; fi
+touch "$root/down.two"
+adb_action=retry; adb_wanted="$adb_pending"
+run
+test "$adb_pending" = ' two'
+grep -Fxq two.old.test "$list"
+grep -Fxq one.new.test "$list"
+grep -Fxq three.new.test "$list"
+: > "$root/requests"
+adb_wanted="$adb_pending"
+before=$(wc -l < "$root/restarts")
+run
+test "$(cat "$root/requests")" = two
+test "$(wc -l < "$root/restarts")" = "$before"
+rm "$root/down.two"
+run
+test -z "$adb_pending"
+grep -Fxq two.new.test "$list"
+echo 'PASS: offline boot, DNS readiness, disable, partial failure, retry, recovery'
+# Cold boot with no snapshot and no DNS, then late WAN.
+rm -rf "$adb_backupdir" "$adb_store"
+mkdir "$adb_backupdir"; loops=0; enabled=1
+adb_action=boot; : >"$root/requests"
+run
+test ! -s "$root/requests"
+test -n "$adb_pending"
+f_retry_wait
+adb_wanted="$adb_pending"; adb_action=retry
+run
+test -z "$adb_pending"
+test "$(wc -l <"$list")" = 3
+# Reject a corrupt compressed snapshot and a stale cache for another rule.
+rm -rf "$adb_backupdir"; mkdir "$adb_backupdir"
+for file in "$adb_store"/*.gz; do echo bad >"$file"; done
+loops=0; adb_action=boot; run
+test -n "$adb_pending"
+test ! -s "$list"
+test ! -s "$adb_pidfile"
+echo 'PASS: cold boot and corrupt cache'

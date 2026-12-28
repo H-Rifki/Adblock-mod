@@ -31,6 +31,7 @@ adb_locallist="allowlist blocklist iplist"
 adb_basedir="/tmp"
 adb_finaldir=""
 adb_backupdir="/tmp/adblock-backup"
+adb_store="/etc/adblock/auto-restore"
 adb_reportdir="/tmp/adblock-report"
 adb_jaildir="/tmp"
 adb_pidfile="/var/run/adblock.pid"
@@ -184,6 +185,10 @@ f_env() {
 	f_jsnup "running"
 	f_extconf
 	f_temp
+	f_feed_defs
+}
+
+f_feed_defs() {
 	json_init
 	if [ -s "${adb_customfeedfile}" ]; then
 		if json_load_file "${adb_customfeedfile}" >/dev/null 2>&1; then
@@ -709,6 +714,99 @@ f_etag() {
 	return "${out_rc}"
 }
 
+# Snapshot only the external feeds. Rebuild user rules from the current config.
+# Keep volatile DNS, etag and report files out of the persistent directory.
+f_snapshot_key() {
+	local key
+	key="$(printf '%s\n' "$src_name" "$src_url" "$src_rset" "$src_cat" "$adb_tld" | sha256sum)" || return 1
+	printf '%s' "${key%% *}"
+}
+
+f_snapshot_save() {
+	local source="$1" target="$2" spare size temp
+	[ -n "$target" ] && [ -s "$source" ] || return 1
+	[ -d "$adb_store" ] || mkdir -m 700 -p "$adb_store" || return 1
+	if [ -s "$target" ] && [ "$(sha256sum <"$source")" = "$(sha256sum <"$target")" ]; then return 0; fi
+	spare="$(df -Pk "$adb_store" | awk 'END{print $4}')"
+	size="$(du -k "$source" | awk '{print $1}')"
+	[ -n "$size" ] && [ "${spare:-0}" -gt "$((size + 8192))" ] || return 1
+	temp="$(mktemp "$adb_store/.new.XXXXXX")" || return 1
+	if cp "$source" "$temp" && "$adb_zcatcmd" "$temp" >/dev/null && mv -f "$temp" "$target"; then
+		return 0
+	fi
+	rm -f "$temp"
+	return 1
+}
+
+f_cached_feed() {
+	local path
+	for path in "$feed_ram" "$feed_disk"; do
+		[ -s "$path" ] || continue
+		if [ "$path" = "$feed_ram" ] && [ "$(cat "$feed_ram.key" 2>/dev/null)" != "$key" ]; then continue; fi
+		if "$adb_zcatcmd" "$path" >"$src_tmpfile" 2>/dev/null && [ -s "$src_tmpfile" ]; then
+			if [ "$path" != "$feed_ram" ]; then
+				cp "$path" "$feed_ram.new" && mv -f "$feed_ram.new" "$feed_ram" && printf "%s" "$key" >"$feed_ram.key"
+				f_log info "Auto Restore: $src_name"
+			elif [ ! -s "$feed_disk" ] && [ -n "$feed_disk" ]; then
+				printf '%s\n' "$feed_disk" >"$adb_tmpdir/save.$src_name"
+			fi
+			return 0
+		fi
+	done
+	rm -f "$src_tmpfile"
+	return 1
+}
+
+f_pending() {
+	printf '%s\n' "$src_url" >"$adb_tmpdir/pending.$src_name"
+}
+
+f_cached_start() {
+	local probe
+	case "$adb_action" in
+		boot|start|restart|resume)
+			if f_cached_feed; then
+				f_pending
+				return 0
+			fi
+			# Cold boot without DNS: avoid blocking local rules on fetch timeouts.
+			probe="${src_url#*://}"
+			probe="${probe%%/*}"
+			probe="${probe%%:*}"
+			case "$probe" in
+				""|-*|*[!a-zA-Z0-9._-]*) ;;
+				*) if ! "$adb_lookupcmd" "$probe" >/dev/null 2>&1; then
+					f_pending
+					return 0
+				fi ;;
+			esac ;;
+		retry)
+			case " $adb_wanted " in
+				*" $src_name "*) ;;
+				*) f_cached_feed && return 0 ;;
+			esac ;;
+	esac
+	return 1
+}
+
+# Stay in the procd-managed process, releasing the action lock between runs.
+# DNS is only a readiness hint. Always allow a real fetch after five checks.
+f_retry_wait() {
+	local n=0 host
+	while :; do
+		sleep 30 || return 1
+		[ "$(uci -q get adblock.global.adb_enabled)" = 1 ] || return 1
+		/etc/init.d/adblock enabled || return 1
+		[ ! -s "$adb_pidfile" ] || return 1
+		n=$((n+1))
+		[ "$n" -ge 5 ] && return 0
+		for host in $adb_hosts; do
+			case "$host" in -*|*[!a-zA-Z0-9._-]*) continue ;; esac
+			"$adb_lookupcmd" "$host" >/dev/null 2>&1 && return 0
+		done
+	done
+}
+
 # backup/restore/remove blocklists
 #
 f_list() {
@@ -851,31 +949,34 @@ f_list() {
 			;;
 		"prepare")
 			file_name="${src_tmpfile}"
-			if [ -s "${src_tmpload}" ]; then
+			if [ "$src_rc" = 0 ] && [ -s "${src_tmpload}" ]; then
 				"${adb_awkcmd}" "${src_rset}" "${src_tmpload}" | "${adb_sedcmd}" "s/\r//g" |
 					{ [ "${adb_tld}" = "1" ] && "${adb_awkcmd}" 'BEGIN{FS="."}{for(f=NF;f>1;f--)printf "%s.",$f;print $1}' || "${adb_catcmd}"; } |
 					"${adb_sortcmd}" ${adb_srtopts} -u >"${src_tmpfile}" 2>/dev/null
 				out_rc="${?}"
 				if [ "${out_rc}" = "0" ] && [ -s "${src_tmpfile}" ]; then
 					f_list backup
-				elif [ "${adb_action}" != "boot" ] && [ "${adb_action}" != "start" ]; then
-					f_log "info" "preparation of '${src_name}' failed, rc: ${src_rc}"
-					f_list restore
-					out_rc="${?}"
-					: >"${src_tmpfile}"
-				fi
-			else
-				f_log "info" "download of '${src_name}' failed, url: ${src_url}, rule: ${src_rset:-"-"}, categories: ${src_cat:-"-"}, rc: ${src_rc}"
-				if [ "${adb_action}" != "boot" ] && [ "${adb_action}" != "start" ]; then
-					f_list restore
-					out_rc="${?}"
+					return 0
 				fi
 			fi
+			f_log info "Auto Retry: missing or invalid feed $src_name (rc $src_rc)"
+			f_pending
+			f_cached_feed
+			return $?
 			;;
 		"backup")
-			file_name="${src_tmpfile}"
-			"${adb_gzipcmd}" -cf "${src_tmpfile}" >"${adb_backupdir}/adb_list.${src_name}.gz"
-			out_rc="${?}"
+			# Stage gzip in RAM. Never overwrite a good list with a partial download.
+			if "$adb_gzipcmd" -c <"$src_tmpfile" >"$feed_ram.new" &&
+				"$adb_zcatcmd" "$feed_ram.new" >/dev/null &&
+				mv -f "$feed_ram.new" "$feed_ram"; then
+				printf '%s' "$key" >"$feed_ram.key"
+				printf '%s\n' "$feed_disk" >"$adb_tmpdir/save.$src_name"
+			else
+				rm -f "$feed_ram.new"
+				f_log info "Unable to stage backup for $src_name"
+			fi
+			: >"$adb_tmpdir/fresh.$src_name"
+			return 0
 			;;
 		"restore")
 			file_name="${src_tmpfile}"
@@ -1197,6 +1298,9 @@ f_log() {
 # main function for blocklist processing
 #
 f_main() {
+	local feed_disk feed_ram key host file failed
+	adb_pending=""
+	adb_hosts=""
 	local src_tmpload src_tmpfile src_name src_rset src_url src_cat src_item src_list src_entries src_suffix src_rc entry cnt
 
 	# allow- and blocklist preparation
@@ -1285,15 +1389,15 @@ f_main() {
 		[ "${src_name}" = "1hosts" ] && src_cat="${adb_hst_feed}"
 		[ "${src_name}" = "hagezi" ] && src_cat="${adb_hag_feed}"
 		[ "${src_name}" = "stevenblack" ] && src_cat="${adb_stb_feed}"
-		if [ -n "${src_cat}" ]; then
+		[ "$src_name" = utcapitole ] && src_cat="$adb_utc_feed"
+		key="$(f_snapshot_key)" || key=""
+		feed_disk="${key:+$adb_store/$key.gz}"
+		feed_ram="$adb_backupdir/adb_list.$src_name.gz"
+		if [ -n "${src_cat}" ] && [ "$src_name" != utcapitole ]; then
 			(
 				# restore handling on boot, resume or (re-)start
 				#
-				if [ "${adb_action}" = "boot" ] || [ "${adb_action}" = "start" ] || [ "${adb_action}" = "restart" ] || [ "${adb_action}" = "resume" ]; then
-					if f_list restore && [ -s "${src_tmpfile}" ]; then
-						continue
-					fi
-				fi
+				if f_cached_start; then exit 0; fi
 				# etag handling on reload
 				#
 				if [ -n "${adb_etagparm}" ] && [ "${adb_action}" = "reload" ]; then
@@ -1305,21 +1409,25 @@ f_main() {
 						fi
 					done
 					if [ "${etag_rc}" = "0" ]; then
-						if f_list restore; then
-							continue
+						if f_cached_feed; then
+							exit 0
 						fi
 					fi
 				fi
 				# normal download
 				#
+				failed=0
 				for suffix in ${src_cat}; do
 					"${adb_fetchcmd}" ${adb_fetchparm} "${src_tmpcat}" "${src_url}${suffix}" >/dev/null 2>&1
 					src_rc="${?}"
 					if [ "${src_rc}" = "0" ] && [ -s "${src_tmpcat}" ]; then
-						"${adb_catcmd}" "${src_tmpcat}" >>"${src_tmpload}"
+						"${adb_catcmd}" "${src_tmpcat}" >>"${src_tmpload}" || failed=1
 						: >"${src_tmpcat}"
+					else
+						failed=1
 					fi
 				done
+				[ "$failed" = 0 ] || src_rc=1
 				f_list prepare
 			) &
 		else
@@ -1327,17 +1435,13 @@ f_main() {
 				[ "${src_name}" = "utcapitole" ] && src_cat="${adb_utc_feed}"
 				# restore handling on boot, resume or (re-)start
 				#
-				if [ "${adb_action}" = "boot" ] || [ "${adb_action}" = "start" ] || [ "${adb_action}" = "restart" ] || [ "${adb_action}" = "resume" ]; then
-					if f_list restore && [ -s "${src_tmpfile}" ]; then
-						continue
-					fi
-				fi
+				if f_cached_start; then exit 0; fi
 				# etag handling on reload
 				#
 				if [ -n "${adb_etagparm}" ] && [ "${adb_action}" = "reload" ]; then
 					if f_etag "${src_name}" "${src_url}"; then
-						if f_list restore && [ -s "${src_tmpfile}" ]; then
-							continue
+						if f_cached_feed; then
+							exit 0
 						fi
 					fi
 				fi
@@ -1372,6 +1476,22 @@ f_main() {
 	done
 	wait
 
+	for file in "$adb_tmpdir"/pending.*; do
+		[ -f "$file" ] || continue
+		adb_pending="$adb_pending ${file##*/pending.}"
+		read -r host <"$file"
+		host="${host#*://}"
+		host="${host%%/*}"
+		adb_hosts="$adb_hosts ${host%%:*}"
+	done
+	if [ "$adb_action" = retry ] && [ -n "$adb_pending" ]; then
+		set -- "$adb_tmpdir"/fresh.*
+		if [ ! -f "$1" ]; then
+			f_rmtemp
+			return 0
+		fi
+	fi
+
 	# tld compression and dns restart
 	#
 	if f_list merge && [ -s "${adb_tmpdir}/${adb_dnsfile}" ]; then
@@ -1383,6 +1503,12 @@ f_main() {
 	chown "${adb_dnsuser}" "${adb_finaldir}/${adb_dnsfile}" 2>/dev/null
 	if f_dnsup; then
 		f_sync_passwall2_dns
+		for file in "$adb_tmpdir"/save.*; do
+			[ -s "$file" ] || continue
+			read -r feed_disk <"$file"
+			f_snapshot_save "$adb_backupdir/adb_list.${file##*/save.}.gz" "$feed_disk" ||
+				f_log info "Auto Restore: could not save ${file##*/save.}, check free space"
+		done
 		[ "${adb_action}" != "resume" ] && f_jsnup "enabled"
 		f_log "info" "blocklist with overall ${adb_cnt} blocked domains loaded successfully (${adb_sysver})"
 	else
@@ -1655,14 +1781,22 @@ case "${adb_action}" in
 	"query")
 		f_query "${2}"
 		;;
-	"boot" | "start" | "reload")
+	"boot" | "start" | "reload" | "restart")
+		if [ "$adb_action" = restart ]; then
+			f_jsnup "running"
+			f_rmdns
+		fi
 		f_env
 		f_main
-		;;
-	"restart")
-		f_jsnup "running"
-		f_rmdns
-		f_env
-		f_main
+		while [ -n "$adb_pending" ]; do
+			f_log info "Auto Retry: waiting for connectivity for$adb_pending"
+			f_retry_wait || break
+			adb_wanted="$adb_pending"
+			adb_action=retry
+			adb_starttime="$(date +%s)"
+			f_temp
+			f_feed_defs
+			f_main
+		done
 		;;
 esac

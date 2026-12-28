@@ -2,6 +2,19 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.4.5 — Auto Restore and Auto Retry (test build)
+
+### Added
+
+- Restore compressed external feeds from /etc/adblock/auto-restore when the source settings match. Rebuild the local lists separately.
+- Retry pending feeds after DNS becomes available. The worker checks every 30 seconds and tries a real download after five failed checks in case DNS probes are unreliable.
+- Keep a working feed when a download fails, returns no usable rows or fails partway through a category group.
+
+### Compatibility & verification
+
+- Save only changed snapshots, with an 8 MiB free-space reserve. Low storage can prevent a persistent backup. Existing temporary backups from earlier versions are rebuilt.
+- BusyBox simulations cover offline boot with and without snapshots, late connectivity, partial failure and damaged snapshots. Hardware testing is pending.
+
 ## v4.4.4 — Quick feed controls
 
 ### Added
