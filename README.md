@@ -1,13 +1,21 @@
-# Adblock-mod 4.4.5 · Test build
+# Adblock-mod 4.5.0 · Test build
+
+## Testing on OpenWrt
+
+The new **Overview** shows protection, feed health and recent activity. DNS statistics use an existing report and may include domain names. Capture stays off unless configured. The Auto recovery panel lets you save or restore feed snapshots and select a retry interval of 15, 30, 60 or 120 seconds. These snapshots do not back up router settings.
+
+**Blocked Services** lets you search 145 services in eight categories, filter by blocked state and confirm category changes. Core controls support Malay and English. Advanced translations depend on LuCI.
+
+After upgrading, sign out and sign in again, refresh the browser cache and check the version in Overview. If APK reports errors, check the installed version and service log before repeating installation. Validate recovery on a test router before deploying widely.
 
 Auto Restore keeps compressed snapshots in `/etc/adblock/auto-restore`. After upgrading, use Reload once while online. Check the directory for nonempty .gz files before rebooting. The first start without a backup needs a successful download. Check free space on /etc. The service reserves 8 MiB before writing each snapshot.
 
-At boot, matching snapshots load before the online refresh. Auto Retry checks pending sources every 30 seconds and periodically tries a download even when DNS probes fail. Log entries include Auto Restore and Auto Retry. A failed source may keep its last working list. Feed sizes change over time.
+At boot, matching snapshots load before the online refresh. Auto Retry checks pending sources every 30 seconds by default and periodically tries a download even when DNS probes fail. Log entries include Auto Restore and Auto Retry. A failed source may keep its last working list. Feed sizes change over time.
 
 
 DNS filtering for OpenWrt with an Ads toggle, service categories, and custom domain lists in LuCI.
 
-![Adblock feature preview showing the Ads toggle and service categories in LuCI](preview.png)
+[Earlier interface illustration](preview.png)
 
 *Illustration based on the package menus and features. The installed interface varies by LuCI version and theme.*
 
@@ -37,12 +45,12 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.4.5** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
+**Version 4.5.0** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
 
 | Format | Package version | File |
 | --- | --- | --- |
-| APK | `4.4.5` | [Adblock-mod-4.4.5.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/6338ed2d0304b736282689726be9de231705c68d/dist/Adblock-mod-4.4.5.apk) |
-| IPK | `4.4.5` | [Adblock-mod-4.4.5.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/6338ed2d0304b736282689726be9de231705c68d/dist/Adblock-mod-4.4.5.ipk) |
+| APK | `4.5.0` | [Adblock-mod-4.5.0.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/125d7f3abae36729868db44c78d02a63394c722b/dist/Adblock-mod-4.5.0.apk) |
+| IPK | `4.5.0` | [Adblock-mod-4.5.0.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/125d7f3abae36729868db44c78d02a63394c722b/dist/Adblock-mod-4.5.0.ipk) |
 
 [All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
 
@@ -50,7 +58,7 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 The automatic installer below selects the native package manager. Back up your settings first.
 
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/auto-restore-4.4.5/install.sh) before running it as root.
+From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.5.0/install.sh) before running it as root.
 
 ```sh
 (
@@ -76,8 +84,8 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/auto-restore-4.4.5/install.sh'
-    echo '0e1345c6454bf058e2fc0f49842604d443820aecaa413e8c23c176aa83a7191a  '"$d/install.sh" | sha256sum -c -
+    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.5.0/install.sh'
+    echo '167290709981b6d909d5402e8ffa99ad0802a4b003ac90801c47435862e738a3  '"$d/install.sh" | sha256sum -c -
     sh "$d/install.sh"
 )
 ```
@@ -115,10 +123,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.5.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/6338ed2d0304b736282689726be9de231705c68d/dist/Adblock-mod-4.4.5.ipk'
-    printf '%s  %s\n' 'b28cd9ef8ee030271b73afa2ca9ab14f7c9401c279cd50faa7b5c32951208564' 'Adblock-mod-4.4.5.ipk' | sha256sum -c -
+    download 'Adblock-mod-4.5.0.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/125d7f3abae36729868db44c78d02a63394c722b/dist/Adblock-mod-4.5.0.ipk'
+    printf '%s  %s\n' '653df7e3a358f8b1e01ea907eeddaa4a522dddbb5108c1bf3028e4b451d92bee' 'Adblock-mod-4.5.0.ipk' | sha256sum -c -
     opkg update
-    opkg install "./Adblock-mod-4.4.5.ipk"
+    opkg install "./Adblock-mod-4.5.0.ipk"
 )
 ```
 
@@ -149,10 +157,10 @@ download() {
     echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
     return 1
 }
-    download 'Adblock-mod-4.4.5.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/6338ed2d0304b736282689726be9de231705c68d/dist/Adblock-mod-4.4.5.apk'
-    printf '%s  %s\n' '3b2396df18b717c91bd4d13af35e2ab9f7e6484947c6d977cc50935f3af9a857' 'Adblock-mod-4.4.5.apk' | sha256sum -c -
+    download 'Adblock-mod-4.5.0.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/125d7f3abae36729868db44c78d02a63394c722b/dist/Adblock-mod-4.5.0.apk'
+    printf '%s  %s\n' '9642ba430e5502a19241c602b55e760783cca1b5bcb007569ec9bc6d3e3ec9cc' 'Adblock-mod-4.5.0.apk' | sha256sum -c -
     apk update
-    apk add --allow-untrusted "./Adblock-mod-4.4.5.apk"
+    apk add --allow-untrusted "./Adblock-mod-4.5.0.apk"
 )
 ```
 
@@ -170,4 +178,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.4.5` and attach `Adblock-mod-4.4.5.apk`, `Adblock-mod-4.4.5.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.5.0` and attach `Adblock-mod-4.5.0.apk`, `Adblock-mod-4.5.0.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.

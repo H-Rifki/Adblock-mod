@@ -2,7 +2,6 @@
 set -eu
 
 project='Adblock-mod'
-release_base="https://github.com/H-Rifki/$project/releases/download"
 
 fail() {
     printf '%s: %s\n' "$project" "$1" >&2
@@ -31,14 +30,12 @@ fi
 
 case "$manager" in
     opkg)
-        tag='v4.4.5'
-        package='Adblock-mod-4.4.5.ipk'
-        digest='b28cd9ef8ee030271b73afa2ca9ab14f7c9401c279cd50faa7b5c32951208564'
+        package='Adblock-mod-4.5.0.ipk'
+        digest='653df7e3a358f8b1e01ea907eeddaa4a522dddbb5108c1bf3028e4b451d92bee'
         ;;
     apk)
-        tag='v4.4.5'
-        package='Adblock-mod-4.4.5.apk'
-        digest='3b2396df18b717c91bd4d13af35e2ab9f7e6484947c6d977cc50935f3af9a857'
+        package='Adblock-mod-4.5.0.apk'
+        digest='9642ba430e5502a19241c602b55e760783cca1b5bcb007569ec9bc6d3e3ec9cc'
         ;;
     *)
         fail 'Usage: sh install.sh [opkg|apk]'
@@ -79,7 +76,7 @@ trap 'exit 1' HUP INT TERM
 cd "$work_dir"
 
 printf '%s: using %s to install %s.\n' "$project" "$manager" "$package"
-download "$package" "https://raw.githubusercontent.com/H-Rifki/$project/6338ed2d0304b736282689726be9de231705c68d/dist/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
+download "$package" "https://raw.githubusercontent.com/H-Rifki/$project/125d7f3abae36729868db44c78d02a63394c722b/dist/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
 printf '%s  %s\n' "$digest" "$package" | sha256sum -c - || fail 'Checksum verification failed.'
 
 case "$manager" in
@@ -90,7 +87,10 @@ case "$manager" in
     apk)
         apk update || fail 'Could not refresh the firmware package feeds.'
         # The release provides an unsigned local APK. The SHA-256 check above pins its bytes.
-        apk add --allow-untrusted "./$package" || fail 'Installation failed. Check the package-manager output for conflicts or missing dependencies.'
+        if ! apk add --allow-untrusted "./$package"; then
+            apk list --installed 2>/dev/null | grep '^hornet-adblock-' >&2 || :
+            fail 'APK reported errors. Check the installed version above and /etc/init.d/adblock status before trying again. Review package errors separately.'
+        fi
         ;;
 esac
 
