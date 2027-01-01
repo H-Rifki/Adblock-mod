@@ -30,11 +30,11 @@ fi
 
 case "$manager" in
     opkg)
-        package='Adblock-mod-4.6.0-rc11.ipk'
+        package='Adblock-mod-4.6.0.ipk'
         digest=''
         ;;
     apk)
-        package='Adblock-mod-4.6.0-rc11.apk'
+        package='Adblock-mod-4.6.0.apk'
         digest=''
         ;;
     *)
@@ -42,7 +42,7 @@ case "$manager" in
         ;;
 esac
 
-[ -n "$digest" ] || fail 'Use the checksummed install.sh from the RC11 GitHub release.'
+[ -n "$digest" ] || fail 'Use the checksummed install.sh from the 4.6.0 GitHub release.'
 for command in "$manager" sha256sum mktemp; do
     command -v "$command" >/dev/null 2>&1 || fail "Required command unavailable: $command."
 done
@@ -77,7 +77,7 @@ trap 'exit 1' HUP INT TERM
 cd "$work_dir"
 
 printf '%s: using %s to install %s.\n' "$project" "$manager" "$package"
-download "$package" "https://github.com/H-Rifki/$project/releases/download/v4.6.0-rc11/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
+download "$package" "https://github.com/H-Rifki/$project/releases/download/v4.6.0/$package" || fail 'Download failed. Check internet access, TLS certificates, or the release URL.'
 printf '%s  %s\n' "$digest" "$package" | sha256sum -c - || fail 'Checksum verification failed.'
 
 case "$manager" in
@@ -89,7 +89,8 @@ case "$manager" in
         apk update || fail 'Could not refresh the firmware package feeds.'
         # The release provides an unsigned local APK. The SHA-256 check above pins its bytes.
         if ! apk add --allow-untrusted "./$package"; then
-            apk list --installed 2>/dev/null | grep '^hornet-adblock-' >&2 || :
+            apk list --installed --manifest 2>/dev/null | grep '^hornet-adblock ' >&2 || :
+            echo "Read-only checks: apk fix --simulate and /etc/init.d/adblock status" >&2
             fail 'APK reported errors. Check the installed version above and /etc/init.d/adblock status before trying again. Review package errors separately.'
         fi
         ;;

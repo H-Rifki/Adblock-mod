@@ -1,0 +1,82 @@
+name: Build and publish Adblock Mod 4.6.0
+on:
+  push:
+    branches: ['release/adblock-v4.6.0']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test packages
+        run: |
+          docker run --rm -v "$PWD:/project" -w /project alpine:3.23 sh -ec '
+            apk add --no-cache apk-tools tar gzip curl coreutils gawk nodejs
+            sh build.sh
+            sh tests/apk-upgrade.sh
+            cd dist
+            sha256sum -c SHA256SUMS
+            mkdir /tmp/unpack /tmp/apk
+            tar xzf Adblock-mod-4.6.0.ipk -C /tmp/unpack
+            tar xzf /tmp/unpack/data.tar.gz -C /tmp/unpack
+            (cd /tmp/apk && apk extract --allow-untrusted --no-chown /project/dist/Adblock-mod-4.6.0.apk)
+            cd ..
+            catalog=usr/share/hornet-adblock/services.tsv
+            cmp /tmp/unpack/$catalog /tmp/apk/$catalog
+            test "$(wc -l </tmp/unpack/$catalog)" -eq 218
+            node tests/categories.cjs /tmp/unpack/$catalog
+            node tests/recovery-defaults.cjs
+            /bin/busybox ash tests/recovery.sh
+          '
+          mkdir release
+          cp dist/Adblock-mod-4.6.0.{ipk,apk} dist/SHA256SUMS release/
+          python3 - <<'PY'
+          from pathlib import Path
+          script = Path('install.sh').read_text()
+          for ext in ('ipk','apk'):
+              digest = next(l.split()[0] for l in Path('release/SHA256SUMS').read_text().splitlines() if l.endswith('.'+ext))
+              script = script.replace("digest=''", "digest='"+digest+"'", 1)
+          assert "digest=''" not in script
+          Path('release/install.sh').write_text(script)
+          PY
+          cd release
+          sh -n install.sh
+          sha256sum install.sh >> SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stable460
+          path: release/
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: stable460
+      - name: Publish verified 4.6.0 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS
+          echo '218 services, 8 categories, browser favourites. Auto Restore and Auto Retry default to OFF. Saved preferences are retained. Back up settings before testing. Unsigned APK. An isolated APK upgrade test uses simulated dependencies and skips router scripts. Real hardware compatibility varies. If apk reports errors, inspect apk fix --simulate before trying again.' > notes
+          echo >> notes
+          echo 'Verify the installer and package checksums before use.' >> notes
+          sed 's/^/    /' SHA256SUMS >> notes
+          echo >> notes
+          echo '### SSH installation on OpenWrt' >> notes
+          echo 'Use the native package manager. Check available storage first.' >> notes
+          echo '```sh' >> notes
+          echo '(set -e; d=$(mktemp -d); cd "$d"; wget -O install.sh https://github.com/H-Rifki/Adblock-mod/releases/download/v4.6.0/install.sh' >> notes
+          grep '  install.sh$' SHA256SUMS | sed "s/^/echo '/;s/$/' | sha256sum -c -/" >> notes
+          echo 'sh install.sh)' >> notes
+          echo '```' >> notes
+          cat SHA256SUMS
+          gh release create v4.6.0 --target "$GITHUB_SHA" --latest --title 'Adblock-mod 4.6.0' --notes-file notes Adblock-mod-4.6.0.ipk Adblock-mod-4.6.0.apk SHA256SUMS install.sh

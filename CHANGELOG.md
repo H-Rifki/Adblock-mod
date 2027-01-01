@@ -2,6 +2,24 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0
+
+### Added
+
+- 218 services in the original eight categories, browser favourites and per-category counts. Unmatched services go to Other.
+
+### Changed
+
+- Auto Restore and Auto Retry default to off. Saved preferences and manual recovery remain available.
+
+### Fixed
+
+- Align the Overview label, page footer and service watcher with the installed version. Show the installed APK manifest entry after package manager errors.
+
+### Compatibility & verification
+
+- Back up settings before upgrading. The OpenWrt APK is unsigned. The RC11 router test showed 15 other packages in the APK repair simulation. This release does not repair those packages.
+
 ## v4.6.0-rc11 — Service categories (development)
 
 - Default Auto Restore and Auto Retry to off, including exported preferences. Keep explicit user settings and manual backup and restore.

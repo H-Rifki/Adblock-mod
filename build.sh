@@ -5,9 +5,9 @@ export LC_ALL=C
 src=$PWD/src
 out=$PWD/dist
 apk=${APK:-apk}
-v=4.6.0-rc11
-ipkv=4.6.0~rc11
-apkv=4.6.0_rc11
+v=4.6.0
+ipkv=4.6.0
+apkv=4.6.0
 mkdir -p "$out"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

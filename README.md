@@ -1,18 +1,18 @@
-# Adblock-mod 4.6.0-rc11 · Test build
+# Adblock-mod 4.6.0
 
 [Install over SSH](#install-over-ssh) · [Changes](CHANGELOG.md)
 
-## Changes in RC11
+## Changes in 4.6.0
 
 73 new entries fit within the original eight categories. Unmatched services go to Other. Favourites are local to this browser. Auto Restore and Auto Retry default to off. Explicit settings survive upgrades. Backup now and Restore now remain available. Review Other before blocking it, especially if you rely on remote access.
 
 ## Before installing
 
-Back up /etc/config/adblock and /etc/adblock off the router. This test build has been exercised with simulated LuCI and OpenWrt services. Real hardware, procd scheduling and upgrade paths still require verification. The APK is unsigned. The installer verifies the package SHA-256 before installation.
+Back up /etc/config/adblock and /etc/adblock off the router. This build has been exercised with simulated LuCI and OpenWrt services. Real hardware, procd scheduling and upgrade paths still require verification. The APK is unsigned. The installer verifies the package SHA-256 before installation.
 
 **Xiaomi Mi Router 4A Gigabit and other 128 MB routers** require a compatible OpenWrt installation with LuCI, package dependencies and sufficient free space. Do not run this installer on stock MiWiFi. Check with `ubus call system board`, `free` and `df -h /overlay`. The package uses one feed worker on devices reporting at most 128 MiB. Before enabling filtering, deselect OISD Big and other large feeds under Settings → Feed Selection. Start with Basic and a small feed. Basic changes only the built-in groups. Leave DNS reporting off. Persistent snapshots require more than 8 MiB left over after the new file. Verify memory and DNS responses after a reload and reboot.
 
-## Service selection in 4.6.0 RC10
+## Service selection in 4.6.0
 
 Under **Blocked Services → Schedules**, choose an app or website. The panel follows your choice and starts hidden. All 218 services support DNS-based schedules. Only Telegram has Enhanced and Strict in this build. For custom domains use **Blocked Services → Blocklist** for DNS filtering.
 
@@ -151,11 +151,11 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-[RC11 pre-release and SHA256SUMS](https://github.com/H-Rifki/Adblock-mod/releases/tag/v4.6.0-rc11)
+[4.6.0 release and SHA256SUMS](https://github.com/H-Rifki/Adblock-mod/releases/tag/v4.6.0)
 
 ## Install over SSH
 
-Use the verified installer attached to the RC11 release. Check the SHA-256 in the release notes before running it as root. The script detects apk or opkg. If both are installed, pass the native manager as an argument. Older files in dist belong to earlier releases.
+Use the verified installer attached to the 4.6.0 release. Check the SHA-256 in the release notes before running it as root. The script detects apk or opkg. If both are installed, pass the native manager as an argument. Older files in dist belong to earlier releases.
 
 ## Building and testing
 
@@ -167,4 +167,4 @@ Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools
 
 Before publishing, add a new `## vX.Y.Z` section at the top of [CHANGELOG.md](CHANGELOG.md). Use **Added**, **Changed**, **Fixed**, **Removed**, **Feed updates** and **Compatibility & verification** headings as applicable; omit empty categories and document only actual, verified changes. The release workflow copies that version's section into the release notes under **What's new**, while retaining other release notes.
 
-Use a tag like `v4.6.0-rc10` and attach `Adblock-mod-4.6.0-rc10.apk`, `Adblock-mod-4.6.0-rc10.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The test installer above is release-specific; for later versions use the matching release note.
+Use a tag like `v4.6.0` and attach `Adblock-mod-4.6.0.apk`, `Adblock-mod-4.6.0.ipk` and a `SHA256SUMS` file containing both SHA-256 hashes before publishing. The [release-note workflow](https://github.com/H-Rifki/Adblock-mod/actions/workflows/release-install-note.yml) generates the version-specific automatic SSH code. If assets were uploaded after publishing, run the workflow manually with the release tag. The installer above is release-specific; for later versions use the matching release note.
