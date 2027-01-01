@@ -1,6 +1,10 @@
-# Adblock-mod 4.6.0-rc10 · Test build
+# Adblock-mod 4.6.0-rc11 · Test build
 
 [Install over SSH](#install-over-ssh) · [Changes](CHANGELOG.md)
+
+## Changes in RC11
+
+73 new entries fit within the original eight categories. Unmatched services go to Other. Favourites are local to this browser. Auto Restore and Auto Retry default to off. Explicit settings survive upgrades. Backup now and Restore now remain available. Review Other before blocking it, especially if you rely on remote access.
 
 ## Before installing
 
@@ -10,7 +14,7 @@ Back up /etc/config/adblock and /etc/adblock off the router. This test build has
 
 ## Service selection in 4.6.0 RC10
 
-Under **Blocked Services → Schedules**, choose an app or website. The panel follows your choice and starts hidden. All 145 services support DNS-based schedules. Only Telegram has Enhanced and Strict in this build. For custom domains use **Blocked Services → Blocklist** for DNS filtering.
+Under **Blocked Services → Schedules**, choose an app or website. The panel follows your choice and starts hidden. All 218 services support DNS-based schedules. Only Telegram has Enhanced and Strict in this build. For custom domains use **Blocked Services → Blocklist** for DNS filtering.
 
 Choose days and times or 24 Hours, then **Add schedule → Save changes**. Remove existing schedules directly from the list and save. Removing the last schedule for the selected service clears its panel unless a manual block remains. Disable a manual block separately in **Services**.
 
@@ -102,13 +106,13 @@ Use the selector next to the protection status to choose Basic, Balanced or Stri
 
 **Overview** shows protection, feed health, recovery and advanced information. Use the main Blocked Services tab for service rules and More for DNS Report and Logs. The Controls card has been removed. The Auto recovery panel lets you save or restore feed snapshots and select a retry interval of 15, 30, 60 or 120 seconds. These snapshots do not back up router settings.
 
-**Blocked Services** lets you search 145 services in eight categories, filter by blocked state and confirm category changes. Core controls support Malay and English. Advanced translations depend on LuCI.
+**Blocked Services** lets you search 218 services in eight categories, filter by blocked state and confirm category changes. Core controls support Malay and English. Advanced translations depend on LuCI.
 
 After upgrading, sign out and sign in again, refresh the browser cache and check the version in Overview. If APK reports errors, check the installed version and service log before repeating installation. Validate recovery on a test router before deploying widely.
 
-Auto Restore keeps compressed snapshots in `/etc/adblock/auto-restore`. After upgrading, use Reload once while online. Check the directory for nonempty .gz files before rebooting. The first start without a backup needs a successful download. Check free space on /etc. The service reserves 8 MiB before writing each snapshot.
+When enabled, Auto Restore keeps compressed snapshots in `/etc/adblock/auto-restore`. After upgrading, use Reload once while online. Check the directory for nonempty .gz files before rebooting. The first start without a backup needs a successful download. Check free space on /etc. The service reserves 8 MiB before writing each snapshot.
 
-At boot, matching snapshots load before the online refresh. Auto Retry checks pending sources every 30 seconds by default and periodically tries a download even when DNS probes fail. Log entries include Auto Restore and Auto Retry. A failed source may keep its last working list. Feed sizes change over time.
+With Auto Restore enabled, matching snapshots load before the online refresh. When enabled, Auto Retry checks pending sources every 30 seconds by default and periodically tries a download even when DNS probes fail. Log entries include Auto Restore and Auto Retry. A failed source may keep its last working list. Feed sizes change over time.
 
 
 DNS filtering for OpenWrt with an Ads toggle, service categories, and custom domain lists in LuCI.
@@ -147,132 +151,15 @@ Automatic detection prefers a running dnsmasq over idle SmartDNS. If an earlier 
 
 ## Downloads
 
-**Version 4.6.0-rc10** Fresh installations preselect AdGuard Tracking, CERT Polska and OISD Big. Adblock remains disabled until the user enables it. Existing configurations may retain their previous feed selections.
-
-| Format | Package version | File |
-| --- | --- | --- |
-| APK | `4.6.0_rc10` | [Adblock-mod-4.6.0-rc10.apk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/4c9948079d70cd2930855214a7cfd314388ac14a/dist/Adblock-mod-4.6.0-rc10.apk) |
-| IPK | `4.6.0~rc10` | [Adblock-mod-4.6.0-rc10.ipk](https://raw.githubusercontent.com/H-Rifki/Adblock-mod/4c9948079d70cd2930855214a7cfd314388ac14a/dist/Adblock-mod-4.6.0-rc10.ipk) |
-
-[All releases](https://github.com/H-Rifki/Adblock-mod/releases) · [Changelog](CHANGELOG.md)
+[RC11 pre-release and SHA256SUMS](https://github.com/H-Rifki/Adblock-mod/releases/tag/v4.6.0-rc11)
 
 ## Install over SSH
 
-The automatic installer below selects the native package manager. Back up your settings first.
-
-From your computer, connect with `ssh root@192.168.1.1`. Substitute your router’s IP address if needed. Then paste this block into the router’s SSH session. Review the [test installer](https://github.com/H-Rifki/Adblock-mod/blob/dev/adblock-v4.6.0-rc10/install.sh) before running it as root.
-
-```sh
-(
-    set -e
-    umask 077
-    d=$(mktemp -d /tmp/Adblock-mod-install.XXXXXX)
-    trap 'rm -rf "$d"' EXIT
-download() {
-    if command -v curl >/dev/null 2>&1; then
-        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
-            return 0
-        fi
-        echo 'CURL failed; trying WGET.' >&2
-    fi
-    if command -v wget >/dev/null 2>&1; then
-        for attempt in 1 2 3; do
-            rm -f "$1"
-            if wget -T 30 -O "$1" "$2"; then return 0; fi
-            sleep 2
-        done
-    fi
-    rm -f "$1"
-    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
-    return 1
-}
-    download "$d/install.sh" 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/dev/adblock-v4.6.0-rc10/install.sh'
-    echo '408d9a8cd8911095e0b394ea2cd5dea8317d9745280ac155f4586a565896e3b6  '"$d/install.sh" | sha256sum -c -
-    sh "$d/install.sh"
-)
-```
-
-Downloads prefer CURL with HTTPS redirects, retry and timeout; WGET (including OpenWrt uclient-fetch) is the fallback. This works around the WGET timeout observed on an AW1000, not a system-wide OPKG or proxy fix.
-
-The [installer](install.sh) detects the package manager supplied by your firmware, uses **IPK with `opkg`** or **APK with `apk`**, verifies the release SHA-256 checksum, refreshes the configured package feeds, and installs the package. If both managers are present, download `install.sh` and run it with the firmware’s native manager as the argument, for example `sh install.sh opkg`.
-
-**Requirements** LuCI, RPCD, and package feeds that provide dependencies including `jshn`, `jsonfilter`, `coreutils-sort` and `gawk`. This package replaces files from `adblock` and `luci-app-adblock`; do not force installation over an existing package. If either is installed, review your configuration and resolve the conflict before switching packages. Compatibility depends on the firmware, LuCI version, and available dependencies. Installation on a router has yet to be tested.
-
-### Manual installation with opkg
-
-```sh
-(
-    set -e
-    umask 077
-    d=$(mktemp -d /tmp/Adblock-mod.XXXXXX)
-    trap 'rm -rf "$d"' EXIT
-    cd "$d"
-download() {
-    if command -v curl >/dev/null 2>&1; then
-        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
-            return 0
-        fi
-        echo 'CURL failed; trying WGET.' >&2
-    fi
-    if command -v wget >/dev/null 2>&1; then
-        for attempt in 1 2 3; do
-            rm -f "$1"
-            if wget -T 30 -O "$1" "$2"; then return 0; fi
-            sleep 2
-        done
-    fi
-    rm -f "$1"
-    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
-    return 1
-}
-    download 'Adblock-mod-4.6.0-rc10.ipk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/4c9948079d70cd2930855214a7cfd314388ac14a/dist/Adblock-mod-4.6.0-rc10.ipk'
-    printf '%s  %s\n' 'b64525f13189eff11b1871a69158569a0e9c02ccffb09cacf460463e87f692fe' 'Adblock-mod-4.6.0-rc10.ipk' | sha256sum -c -
-    opkg update
-    opkg install "./Adblock-mod-4.6.0-rc10.ipk"
-)
-```
-
-### Manual installation with apk
-
-```sh
-(
-    set -e
-    umask 077
-    d=$(mktemp -d /tmp/Adblock-mod.XXXXXX)
-    trap 'rm -rf "$d"' EXIT
-    cd "$d"
-download() {
-    if command -v curl >/dev/null 2>&1; then
-        if curl -fL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 15 --max-time 180 -o "$1" "$2"; then
-            return 0
-        fi
-        echo 'CURL failed; trying WGET.' >&2
-    fi
-    if command -v wget >/dev/null 2>&1; then
-        for attempt in 1 2 3; do
-            rm -f "$1"
-            if wget -T 30 -O "$1" "$2"; then return 0; fi
-            sleep 2
-        done
-    fi
-    rm -f "$1"
-    echo 'Download failed. Check GitHub connectivity, DNS, proxy and TLS certificates.' >&2
-    return 1
-}
-    download 'Adblock-mod-4.6.0-rc10.apk' 'https://raw.githubusercontent.com/H-Rifki/Adblock-mod/4c9948079d70cd2930855214a7cfd314388ac14a/dist/Adblock-mod-4.6.0-rc10.apk'
-    printf '%s  %s\n' 'e9d904bbf2251c7af1be1544de4cd43e4e9dd8174fd7e75f0924271a17366151' 'Adblock-mod-4.6.0-rc10.apk' | sha256sum -c -
-    apk update
-    apk add --allow-untrusted "./Adblock-mod-4.6.0-rc10.apk"
-)
-```
-
-The APK command allows installation of the local package after checking its checksum. Use trusted packages only. If the router cannot download from GitHub, copy the package from your computer using `scp -O PACKAGE_FILE root@192.168.1.1:/tmp/`. Then run `cd /tmp`, verify the copied package with the matching `printf ... | sha256sum -c -` command above, and run the corresponding package-manager update and local install commands only if verification succeeds. A feed refresh can still fail independently of the release download.
-
-Open **Tools → Adblock Mod → Overview** in LuCI or check the service over SSH with `/etc/init.d/adblock status`.
-
-[OpenWrt package manager reference](https://openwrt.org/docs/guide-user/additional-software/opkg-to-apk-cheatsheet)
+Use the verified installer attached to the RC11 release. Check the SHA-256 in the release notes before running it as root. The script detects apk or opkg. If both are installed, pass the native manager as an argument. Older files in dist belong to earlier releases.
 
 ## Building and testing
+
+
 
 Run `./build.sh` from the repository root with GNU tar, gzip, curl and apk-tools 3.0.15. Use a root-mapped build environment for archive ownership, e.g. `unshare -Ur ./build.sh` where supported. Set APK to the absolute path of apk if needed. The script verifies the pinned r8 inputs and overlays src/. The original license notices remain in both packages. Check `cd dist && sha256sum -c SHA256SUMS` in a subshell. Run `sh tests/migration.sh`, `sh tests/profiles.sh`, `sh tests/dns.sh`, `python tests/feeds.py` and `python tests/ui.py` from the repo root with Chromium on PATH and Python Playwright installed.
 

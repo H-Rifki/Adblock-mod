@@ -20,8 +20,8 @@ adb_dnstimeout="20"
 adb_safesearch="0"
 adb_report="0"
 adb_trigger=""
-adb_autorestore=1
-adb_autoretry=1
+adb_autorestore=0
+adb_autoretry=0
 adb_retryseconds=30
 adb_triggerdelay="5"
 adb_mail="0"
@@ -998,7 +998,7 @@ f_list() {
 					return 0
 				fi
 			fi
-			f_log info "Auto Retry: missing or invalid feed $src_name (rc $src_rc)"
+			f_log info "Missing or invalid feed $src_name (rc $src_rc)"
 			f_pending
 			f_cached_feed
 			return $?

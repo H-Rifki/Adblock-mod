@@ -2,6 +2,14 @@
 
 All notable release and packaging changes to **Adblock-mod** are documented here.
 
+## v4.6.0-rc11 — Service categories (development)
+
+- Default Auto Restore and Auto Retry to off, including exported preferences. Keep explicit user settings and manual backup and restore.
+- Add 73 DNS service entries and keep all eight original categories and their labels. Preserve service IDs, selections and existing domain coverage. Unmatched entries go to Other.
+- Show selected counts and browser-local favourites. Confirm remote-access blocks.
+- DNS coverage is partial. Some entries share domains with broader rules (Proton, Cloudflare and Apple Streaming). DNS apps and VPNs can use other endpoints.
+- Run `node tests/categories.cjs path/to/merged/services.tsv` after merging the catalogue.
+
 ## v4.6.0-rc10 — Learned reply filtering and diagnostics
 
 - Check public reply source addresses against active learned IP sets before exempting local destinations. Leave router offloading settings untouched.

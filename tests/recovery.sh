@@ -5,6 +5,9 @@ root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
 sed '/^# source required system libraries/,$d;s|/etc/init.d/adblock enabled|service_enabled|' src/adblock.sh >"$root/functions"
 . "$root/functions"
+test "$adb_autorestore" = 0 && test "$adb_autoretry" = 0 || exit 1
+# Exercise opt-in behavior before testing manual recovery with both off.
+adb_autorestore=1; adb_autoretry=1
 adb_basedir="$root"; adb_store="$root/store"; adb_backupdir="$root/ram"; adb_finaldir="$root/dns"
 mkdir "$adb_backupdir" "$adb_finaldir"
 adb_cores=4; adb_locallist=""; adb_tld=0; adb_dnsdeny=0; adb_pidfile="$root/pid"
@@ -89,6 +92,7 @@ test -n "$adb_pending"
 test ! -s "$list"
 test ! -s "$adb_pidfile"
 echo 'PASS: cold boot and corrupt cache'
+adb_autorestore=0; adb_autoretry=0
 # Dashboard and manual snapshot commands are extracted without system startup.
 sed -n '/^f_manual_backup()/,/^case "\$adb_action" in/{ /^case "\$adb_action" in/!p; }' src/adblock.sh >"$root/ui"
 . "$root/ui"

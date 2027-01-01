@@ -2,6 +2,9 @@
 'require baseclass';
 
 const words = {
+ 'Favourites':'Kegemaran',
+ 'Favourites are temporary in this browser.':'Kegemaran hanya disimpan sementara dalam pelayar ini.',
+ 'Blocking remote access may disconnect you. Continue?':'Sekatan akses jauh mungkin memutuskan sambungan anda. Teruskan?',
  'Entries':'Entri','Common ads':'Iklan biasa','Ads & trackers':'Iklan & penjejak','All ad groups':'Semua kumpulan iklan','Custom':'Tersuai',
  'Enable Adblock':'Aktifkan Adblock','Section':'Bahagian','Disable Adblock for all devices? Your rules will be kept.':'Matikan Adblock untuk semua peranti? Peraturan anda akan dikekalkan.',
  'Saved. Check status in Overview.':'Disimpan. Semak status dalam Ringkasan.','Check service status in Logs.':'Semak status servis dalam Log.',
@@ -97,10 +100,10 @@ return baseclass.extend({
 		const page = E('section', { class: 'hab', 'data-theme': theme });
 		if(!document.documentElement.hasAttribute('data-darkmode') && window.matchMedia?.('(prefers-color-scheme: dark)').matches)
 			page.dataset.dark='true';
-		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=460rc10' }),
+		page.append(E('link', { rel: 'stylesheet', href: L.resource('hornet-adblock/design.css') + '?v=460rc11' }),
 			E('header', { class: 'hab-heading' }, [E('h2', {}, title)]), ...children);
 		if (page.querySelector('.hab-hero')) {
-			page.append(appearance(page), E('footer',{class:'hab-credit'},['Hornet Adblock Mod  •  v4.6.0-rc10  •  ',E('a',{href:'https://github.com/H-Rifki/Adblock-mod/tree/dev/adblock-v4.6.0-rc10',target:'_blank',rel:'noopener'},'H-Rifki ↗')]));
+			page.append(appearance(page), E('footer',{class:'hab-credit'},['Hornet Adblock Mod  •  v4.6.0-rc11  •  ',E('a',{href:'https://github.com/H-Rifki/Adblock-mod/tree/dev/adblock-v4.6.0-rc11',target:'_blank',rel:'noopener'},'H-Rifki ↗')]));
 		}
 		return page;
 	},

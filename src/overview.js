@@ -41,7 +41,7 @@ const retries=E('select',{'aria-label':tr('Retry interval')},[15,30,60,120].map(
 retries.value=setting('adb_retryseconds','30');
 const restore=E('input',{type:'checkbox',class:'hab-switch',role:'switch','aria-label':tr('Auto Restore')});
 const retry=E('input',{type:'checkbox',class:'hab-switch',role:'switch','aria-label':tr('Auto Retry')});
-restore.checked=setting('adb_autorestore','1')==='1';retry.checked=setting('adb_autoretry','1')==='1';
+restore.checked=setting('adb_autorestore','0')==='1';retry.checked=setting('adb_autoretry','0')==='1';
 const writeBtn=(text,fn,cls='')=>{
  const b=design.button(tr(text),async()=>{
   if(!writable||b.disabled)return;

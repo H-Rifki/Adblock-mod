@@ -75,7 +75,7 @@ return m.render().then(root=>{
  }
  new MutationObserver(sync).observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
  // Transfer only known scalar preferences. Never import arbitrary UCI or secrets.
- const allowed={adb_interval:['0','6','12','24'],adb_notify:['1','0'],adb_autorestore:['1','0'],adb_autoretry:['1','0'],adb_retryseconds:['30','15','60','120']};
+ const allowed={adb_interval:['0','6','12','24'],adb_notify:['1','0'],adb_autorestore:['0','1'],adb_autoretry:['0','1'],adb_retryseconds:['30','15','60','120']};
  const file=E('input',{type:'file',accept:'.json',hidden:''});
  const exportPrefs=design.button(tr('Export'),()=>{
   const prefs={};

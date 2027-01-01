@@ -383,3 +383,11 @@
 .hab .hab-auto [hidden]{display:none!important}
 .hab .hab-auto small{line-height:1.45}
 .hab .hab-auto button{width:100%;max-width:100%;white-space:normal;height:auto;min-height:44px;margin-top:10px}
+
+.hab .hab-service-line {display:flex;align-items:center;gap:5px;border-bottom:1px solid var(--hab-line)}
+.hab .hab-service-line .hab-row {flex:1;min-width:0;margin:0}
+.hab .hab-service-line .hab-star {padding:0;width:34px;font-size:20px;background:transparent;border:0}
+.hab .hab-star[aria-pressed=true] {color:var(--warn)}
+.hab .hab-category {padding-inline:2px;height:auto;font-size:clamp(11px,3.4cqi,14px);word-break:normal;overflow-wrap:normal;text-wrap:balance}
+.hab .hab-tools .hab-actions {flex-wrap:wrap}
+.hab .hab-btn[hidden] {display:none}

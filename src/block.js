@@ -354,10 +354,18 @@ return view.extend({
 
 		let state = initial;
 		let busy = false;
-		let category = 'stream', onlyBlocked=false;
+		let category = 'stream', onlyBlocked=false, onlyStars=false;
+		const stars=new Set();
+		const starKey='hornet.service.favourites';
+		try {
+			const saved=JSON.parse(localStorage.getItem(starKey));
+			if(Array.isArray(saved)) initial.services.forEach(s=>{if(saved.includes(s.id)) stars.add(s.id)});
+		} catch (_) {}
+		const favourites=design.button('★',()=>{onlyStars=true;onlyBlocked=false;search.value='';update()});
+		favourites.setAttribute('aria-label',tr('Favourites'));
 		const count=E('small',{class:'hab-summary-count'});
-		const all=design.button(tr('All services'),()=>{onlyBlocked=false;search.value='';update()});
-		const blocked=design.button(tr('Blocked'),()=>{onlyBlocked=true;search.value='';update()});
+		const all=design.button(tr('All services'),()=>{onlyBlocked=false;onlyStars=false;search.value='';update()});
+		const blocked=design.button(tr('Blocked'),()=>{onlyBlocked=true;onlyStars=false;search.value='';update()});
 		const bulk=on=>{
 			const n=state.services.filter(s=>s.category===category).length;
 			if(window.confirm(tr('Apply this action to %s services?').replace('%s',n)+' '+(on?tr('Block category'):tr('Unblock category'))))
@@ -448,7 +456,7 @@ return view.extend({
 		const clearBtn = design.button(tr('Unblock category'), () => bulk(false));
 		const categories = groups.map(([id, label, icon]) => [
 			id, E('button', { type: 'button', class: 'hab-category', 'aria-pressed': 'false',
-				click: () => { category = id; onlyBlocked=false; search.value = ''; update(); } }, [
+				click: () => { category = id; onlyBlocked=false; onlyStars=false; search.value = ''; update(); } }, [
 				E('span', { class: 'hab-category-icon', 'aria-hidden': 'true' }, icon), label,E('small',{},String(initial.services.filter(x=>x.category===id).length))
 			])
 		]);
@@ -463,9 +471,17 @@ return view.extend({
 			if (service.id === 'youtube')
 				name.push(E('small', {}, tr('Block access to YouTube')));
 			input.addEventListener('change', () => change(service.id, input.checked));
-			return [service.id, { input, tag, row: E('label', { class: 'hab-row' }, [
+			const star=design.button('',()=>{
+				if(stars.has(service.id)) stars.delete(service.id); else stars.add(service.id);
+				try { localStorage.setItem(starKey,JSON.stringify([...stars])); }
+				catch (_) { feedback.textContent=tr('Favourites are temporary in this browser.'); }
+				update();
+			});
+			star.classList.add('hab-star');
+			star.setAttribute('aria-label',tr('Favourites')+' · '+service.name);
+			return [service.id, { input, tag, star, row: E('div',{class:'hab-service-line'},[star,E('label', { class: 'hab-row' }, [
 				icon, E('span', { class: 'hab-name' }, name), input
-			]) }];
+			])]) }];
 		}));
 		const ordered = initial.services.slice().sort((a, b) => a.name.localeCompare(b.name));
 		const empty = E('p', {}, tr('No matching services.'));
@@ -568,17 +584,25 @@ return view.extend({
 			count.textContent=ordered.length+' '+tr('Services')+'  ·  '+n+' '+tr('Blocked');
 			blocked.textContent=tr('Blocked')+'  '+n;
 			blocked.setAttribute('aria-pressed',String(onlyBlocked));
-			all.setAttribute('aria-pressed',String(!onlyBlocked));
-			const visible = onlyBlocked ? ordered.filter(s=>s.enabled&&s.name.toLowerCase().includes(q)) : q ? ordered.filter(service => service.name.toLowerCase().includes(q)) : selected;
-			categories.forEach(([id, button]) => button.setAttribute('aria-pressed', String(!onlyBlocked && !q && id === category)));
-			heading.textContent = onlyBlocked ? tr('Blocked') : q ? tr('Search results') : groups.find(group => group[0] === category)[1];
-			groupBtn.hidden = clearBtn.hidden = Boolean(q)||onlyBlocked;
+			all.setAttribute('aria-pressed',String(!onlyBlocked && !onlyStars));
+            favourites.setAttribute('aria-pressed',String(onlyStars));
+			const visible = onlyStars ? ordered.filter(s=>stars.has(s.id)&&s.name.toLowerCase().includes(q)) : onlyBlocked ? ordered.filter(s=>s.enabled&&s.name.toLowerCase().includes(q)) : q ? ordered.filter(service => service.name.toLowerCase().includes(q)) : selected;
+			categories.forEach(([id, button]) => {
+				button.setAttribute('aria-pressed', String(!onlyStars && !onlyBlocked && !q && id === category));
+				const members = ordered.filter(s=>s.category===id);
+				const n = members.filter(s=>s.enabled).length;
+				button.querySelector('small').textContent = (n ? n+'/' : '') + members.length;
+			});
+			heading.textContent = onlyStars ? tr("Favourites") : onlyBlocked ? tr('Blocked') : q ? tr('Search results') : groups.find(group => group[0] === category)[1];
+			groupBtn.hidden = clearBtn.hidden = Boolean(q)||onlyBlocked||onlyStars;
 			groupBtn.disabled = disabled || !selected.some(service => !byId.get(service.id)?.enabled);
 			clearBtn.disabled = disabled || !selected.some(service => byId.get(service.id)?.enabled);
 			ads.checked = Boolean(state.ads_enabled);
 			refreshProfiles();
 			ads.disabled = disabled;
 			rows.forEach((item, id) => {
+				item.star.textContent=stars.has(id)?'★':'☆';
+				item.star.setAttribute('aria-pressed',String(stars.has(id)));
 				item.input.checked = pending.get(id)?.value ?? Boolean(byId.get(id)?.enabled);
 				item.input.disabled = disabled;
 				renderStatus(item,id);
@@ -593,6 +617,10 @@ return view.extend({
 
 		async function change(id, enabled) {
 			if (busy || !canWrite) return false;
+			if(enabled && ['other','anydesk','teamviewer','rustdesk','tailscale'].includes(id) &&
+				!window.confirm(tr('Blocking remote access may disconnect you. Continue?'))) {
+				update(); return false;
+			}
 			busy = true;
             generation++;
             const changed=state.services.filter(s=>(s.id===id||s.category===id)&&Boolean(s.enabled)!==enabled);
@@ -635,7 +663,7 @@ return view.extend({
 			feedback, guard,
 
 			E('h3', {}, tr('Categories')), E('div', { class: 'hab-categories' }, categories.map(pair => pair[1])),
-			E('div',{class:'hab-tools'},[search,E('div',{class:'hab-actions'},[all,blocked])]),
+			E('div',{class:'hab-tools'},[search,E('div',{class:'hab-actions'},[all,blocked,favourites])]),
 			E('div', { class: 'hab-actions hab-heading' }, [heading, E('div', { class: 'hab-actions' }, [groupBtn, clearBtn])]),
 			list
         ]);
