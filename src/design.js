@@ -53,16 +53,17 @@ const words = {
  'Saved. Adblock was asked to reload DNS filtering.':'Disimpan. Muat semula penapisan DNS diminta.'
 };
 const pref = k => { try {return localStorage.getItem('hab.'+k)} catch {return null} };
-const lang = pref('lang') || document.documentElement.lang.split('-')[0];
+const savedLang = pref('lang');
+const lang = savedLang === null ? 'en' : (savedLang || document.documentElement.lang.split('-')[0]);
 const tr = s => lang==='ms' && words[s] ? words[s] : lang==='en' ? s : _(s);
 const palette = {gold:'#ffb52b',mint:'#52deac',blue:'#77b6ff',violet:'#c29bff'};
 const brand = () => E('span',{class:'hab-logo','aria-hidden':'true'});
 function appearance(page) {
  const field=(name,key,entries,fn)=>{
   const sel=E('select',{'aria-label':tr(name)},entries.map(([id,label])=>E('option',{value:id},label)));
-  sel.value=pref(key)||'';
+  sel.value=pref(key) ?? (key==='lang' ? 'en' : '');
   sel.onchange=()=>{
-   if(key==='lang'&&!window.confirm('Reload page? Unsaved edits will be lost. / Muat semula halaman? Perubahan belum disimpan akan hilang.')){sel.value=pref(key)||'';return}
+   if(key==='lang'&&!window.confirm(lang === 'ms' ? 'Muat semula halaman? Perubahan belum disimpan akan hilang.' : 'Reload page? Unsaved edits will be lost.')){sel.value=pref(key) ?? (key==='lang' ? 'en' : '');return}
    try{localStorage.setItem('hab.'+key,sel.value)}catch{}
    fn(sel.value);
   };
